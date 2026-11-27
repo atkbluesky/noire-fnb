@@ -18,7 +18,7 @@ export const MenuView: React.FC = () => {
   // inScope đổi theo filters.scope / filters.brand — hai giá trị đó là deps thật.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const agg = useMemo(() => aggregateProducts(selectedMonths, inScope),
-    [selectedMonths, filters.scope, filters.brand]);
+    [selectedMonths, filters.scope, filters.brand, filters.stores]);
   const allRows = agg.products;
   const products = useMemo(() => allRows.filter(p => p.cat !== 'NO SERVICE CHARGE'), [allRows]);
   const nMonths = agg.filtered ? selectedMonths.length : HUB_DATA.meta.months.length;

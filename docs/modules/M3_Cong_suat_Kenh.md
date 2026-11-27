@@ -1,94 +1,155 @@
-# M3 · CÔNG SUẤT & KÊNH BÁN
+# M3 · CÔNG SUẤT & KÊNH BÁN — bản dành cho Tài chính
 
 | | |
 |---|---|
-| **Câu hỏi** | Bán lúc nào, ở đâu, qua kênh nào? |
+| **Câu hỏi** | Bán lúc nào, ở đâu, qua kênh nào, thu bằng gì — và mọi con số có khớp M1 không? |
 | **`activeView`** | `m3` |
-| **View** | `src/views/CapacityView.tsx` |
-| **ETL** | `build_hub.py` mục C *(daypart)* · D *(heat)* · E *(channel)* · I *(staff/zone/payment)* · J *(dwell)* |
-| **Giai đoạn** | P3 |
-| **Trạng thái** | ⚠️ **Gần xong — thiếu số chỗ ngồi nên chưa tính được vòng quay bàn** |
+| **View** | `src/views/CapacityView.tsx` · mô hình tính `src/views/capacity/m3Model.ts` · định dạng số `src/views/capacity/fmt.ts` |
+| **ETL** | `tools/build_month.py` → `m3_sheets()` (7 sheet `m3_*` theo tháng × cửa hàng) |
+| **Loader** | `scripts/build-data.mjs` → `buildM3()` → `src/data/capacity.json` khoá `m3` |
+| **Luật** | `data_contract.json` → `$m3` (khung giờ · kênh phục vụ · nguồn khách · nhóm PTTT · phí · thời gian ngồi · gộp tài khoản) |
+| **Nghiệm thu** | `node scripts/test-m3.mjs` (Node chạy đúng `m3Model.ts`) · biên bản `docs/modules/M3_nghiem_thu/` |
+| **Cập nhật** | 27/11/2026 — làm theo brief "BRIEF SỬA M3 · BẢN DÀNH CHO TÀI CHÍNH" |
 
 ---
 
 ## 1. Chuỗi trace
 
 ```
-S02 bill → fact_bill
-   ├─ Giờ vào → hour_in → daypart          → daypart[]  (month × khung giờ)
-   ├─ dow × hour_in                         → heat[]
-   ├─ Nguồn                                 → channel[]  (TẠI CHỖ · MANG VỀ · CORPORATE · GRAB)
-   ├─ Khu vực · Bàn                         → zone[]
-   ├─ Nhân viên                             → staff[]
-   ├─ PTTT                                  → payment[]
-   └─ Giờ ra − Giờ vào → dwell (0–480 phút) → dwell · dwell_store
-      → CapacityView
+L0 S02 bảng kê hoá đơn (accounting_sale Tn.2026.xlsx, sheet "Tất cả cửa hàng")
+  └─ tools/build_month.py read_pos(): làm sạch, map cửa hàng bằng dim_store.aliases (store_code)
+       └─ m3_sheets(): mỗi HĐ gắn seg (lẻ/tiệc) · service (kênh phục vụ) · source (nguồn khách) · daypart
+            ├─ m3_channel  tháng × CH × seg × kênh phục vụ × nguồn × nhãn Nguồn POS
+            ├─ m3_daypart  tháng × CH × seg × khung giờ
+            ├─ m3_heat     tháng × CH × seg × thứ × giờ vào
+            ├─ m3_dwell    tháng × CH × seg: n · tổng phút · loại > 240′ · histogram phút (trung vị chính xác)
+            ├─ m3_zone     tháng × CH × kênh × khu vực
+            ├─ m3_staff    tháng × CH × tài khoản thu ngân
+            ├─ m3_cap      tháng × CH: số bàn có HĐ tại chỗ · số ngày có HĐ
+            └─ payment     tháng × CH × PTTT (sheet cũ, dùng lại)
+  └─ scripts/build-data.mjs buildM3(): nhóm PTTT (luật $m3.pay_rules) · gộp tài khoản ($m3.staff_alias)
+       · dòng đối soát adj = store_month (M1) − Σ bảng kê · mặt nạ ngày có dữ liệu (daily, nguồn M1)
+       · chốt QA 18 → src/data/capacity.json.m3 → m3Model.ts → CapacityView
 ```
 
-## 2. Vì sao module này tồn tại
+Mọi khối dựng từ **cùng một danh sách hoá đơn** nên Σ kênh = Σ PTTT = Σ khung giờ = Σ thứ × giờ tới từng đồng.
+Bảng kê lệch báo cáo doanh thu ngày (nguồn M1) ở đâu thì dòng **"Đối soát nguồn (DT ngày − bảng kê)"** hiện riêng
+trong mọi bảng → TỔNG mỗi bảng = Net M1. Không vá hằng số trong view (NT1/NT2).
 
-**F&B là ngành bán công suất theo thời gian — chỗ ngồi trống lúc 15h không bao giờ bán lại được.**
-Phiên bản v1.0 của hệ thống không có chỉ số nào về mặt này.
+**Net** = cột `Tổng tiền` của bảng kê = cùng base với M1, **đã gồm VAT và phí phục vụ**
+(kiểm từ cột thô: `Tổng tiền = Tổng tiền (không bao gồm VAT) + Thuế`; `không bao gồm VAT = Thanh toán sau giảm giá + Phí dịch vụ`).
 
-## 3. Màn hình hiển thị gì
+## 2. Thứ tự khối trên trang
 
-| Khối | Nội dung |
-|---|---|
-| Thẻ KPI | Khung Giờ Mạnh Nhất · Kênh Tại Chỗ (Dine-in) · Thời Gian Ngồi TB · **Vòng Quay Bàn** *(chưa tính được)* |
-| **Doanh thu & hoá đơn theo khung giờ (Daypart)** | 5 khung: Sáng ≤10h · Trưa 11–14h · Chiều 15–17h · Tối 18–21h · Khuya 22h+ |
-| **Bản đồ nhiệt công suất: Thứ trong tuần × Giờ vào** | |
-| **Cơ cấu kênh bán hàng** | |
-| **Hiệu suất khu vực bàn (Top 14)** | |
-| **Năng suất nhân viên bán hàng (Top 12)** | |
+1. **Đối soát với M1** — M1 · Σ Kênh · Σ PTTT · Σ Khung giờ · Σ Thứ × Giờ; lệch ≠ 0 → ô `bad` với số lệch cụ thể.
+2. **KPI** — Net · TC · AOV (= Net ÷ TC) · TA (= Net ÷ Guest) · Net/bàn/ngày; Δ so kỳ trước cùng độ dài
+   (bình quân/ngày + ⚠ nếu có tháng chưa trọn; không có kỳ trước → `—` kèm lý do).
+3. **So sánh cửa hàng** (khi phạm vi > 1 CH) — nhóm theo brand, CH ngoài 7 CH chính vào nhóm **Khác**, dòng cộng nhóm + TỔNG.
+4. **Kênh** — cột chồng kênh × tháng · bảng cơ cấu kênh · bảng kênh × tháng (Δ tháng cuối /ngày) · nguồn khách · Net thực thu.
+5. **Thanh toán** — nhóm PTTT (bấm mở dòng gốc) · tỷ trọng tiền mặt theo CH (1 CH → theo tháng) + đường TB.
+6. **Khung giờ** (nút gạt cục bộ Tất cả / Khách lẻ / Khách tiệc) — bảng khung giờ chuẩn hoá · cột đôi % giờ mở cửa vs % Net · Thứ × Giờ.
+7. **Phụ lục** — khu vực bàn (kênh Tại chỗ) · thời gian ngồi (TB + trung vị + Net/bàn/ngày) · doanh thu theo tài khoản thu ngân · bảng nhãn Nguồn POS → kênh.
+8. **Chân trang** — nguồn · kỳ dữ liệu · ngày chốt · phạm vi · định nghĩa.
 
-## 4. Hai bức tranh đã đọc được từ dữ liệu
+Mọi bảng: dòng TỔNG · Top N + "Khác" thay phân trang · nút **Xuất CSV** (tên cột tiếng Việt, số là số).
+Định dạng số chuẩn VN (`fmt.ts`, `Intl.NumberFormat('vi-VN')`): một đơn vị mỗi cột — `Net (tr đ)`, `AOV (nghìn đ)`.
+**In Báo Cáo**: A4 ngang, mỗi khối không bị cắt giữa trang, dòng "Đang xem …" + số trang ở lề mỗi trang.
 
-**Khung giờ (T1/2026):**
+## 3. Nhật ký nguyên nhân các khoản lệch (bằng chứng từ dữ liệu)
 
-| Khung giờ | Số bill | Doanh thu | Tỷ trọng |
+| Mục brief | Hiện trạng cũ | Nguyên nhân tìm được | Xử lý |
 |---|---|---|---|
-| Sáng ≤10h | 1.900 | 421,7tr | 10,7% |
-| **Trưa 11–14h** | 3.108 | **1.300,5tr** | **33,0%** |
-| Chiều 15–17h | 1.520 | 545,9tr | 13,9% |
-| **Tối 18–21h** | 1.722 | **1.206,4tr** | **30,6%** |
-| Khuya 22h+ | 215 | 463,9tr | 11,8% |
+| 1.1 Thời gian ngồi · Khu vực · Nhân viên không đổi theo lọc | 56,5′ / 105.626 HĐ; Inside·Mett 19.829 HĐ; Huỳnh Ngọc Tiên 8,63 tỷ | Ba khối đọc `02_snapshot.xlsx` (zone/staff/dwell) — bảng **luỹ kế toàn kỳ, tất cả 11 CH, gồm T11**, không có cột tháng | ETL mới xuất `m3_dwell/m3_zone/m3_staff` theo tháng × CH. Bộ B (T10): 59,2′ trên 9.937 HĐ; Inside·Mett 557,4 tr (A: 4.354 tr) |
+| 1.2 PTTT cộng 95,4% | 12 dòng ≈ 45,96 tỷ, hở ≈ 2,2 tỷ / 2.229 HĐ | View cắt `.slice(0, 12)` trên **79 dòng PTTT gốc** nhưng % lại chia cho tổng tất cả dòng. 12 dòng đầu = 45.972.285.092 đ; 67 dòng bị cắt = 2.208.223.418 đ (trả kết hợp, công nợ từng người…). Không có HĐ thiếu PTTT (0 HĐ trống) | Gom 7 nhóm theo `$m3.pay_rules`, bấm mở dòng gốc. Σ = 48.179.853.310 đ = M1, Σ% = 100,0% |
+| 1.3 Kênh lệch M1 1 HĐ | 97.980 vs 97.979 | **Không phải đếm 2 kênh** — mỗi HĐ đã thuộc 1 nhãn. HĐ **NTC0605 · NJFB The Crest · 18/05/2026 22:11–23:16 · 3 khách · 655.200 đ · TRANSFER · Cashier Bar** có trong bảng kê hoá đơn nhưng báo cáo doanh thu ngày (nguồn M1) ngày 18/05 chỉ ghi 7 HĐ / 12.239.254 đ (bảng kê: 8 HĐ / 12.894.454 đ) | Dòng "Đối soát nguồn" −655.200 đ / −1 HĐ trong mọi bảng; **báo nguồn POS kiểm** vì sao báo cáo ngày thiếu HĐ này |
+| 2.1 BOOKING là kênh | BOOKING 7 HĐ trên trục kênh | BOOKING (T9–T11: 10 HĐ) đều có bàn (Lầu 1 · INSIDE), 2,9 khách/HĐ = khách đặt bàn ngồi tại quán | Kênh phục vụ **Tại chỗ**, nguồn khách **Booking** |
+| 2.1 GRABFOOD / GRAB | GRABFOOD 260 HĐ AOV 1,03 tr; GRAB 99 HĐ | **GRAB** 99 HĐ: chỉ NCB·The Mett, 0 khách, bàn "Kênh GRAB (GF-…)", hoa hồng = 33,3% Net → giao hàng. **GRABFOOD**: NDC·39 NTMK 188 HĐ (khu OUTSIDE, bàn "GRABFOOD - OUTSIDE", 2 khách, AOV 951k, hoa hồng 0) + NJFB·The Crest 70 HĐ (khu Trệt, bàn "GRAB DEBIT - Trệt", 3 khách, AOV 1,88 tr, hoa hồng 0) → **Grab Dine Out ăn tại chỗ**; NCB·The Mett 44 HĐ (0–1 khách, hoa hồng 33,3%) → giao hàng; NTMK 2 HĐ khu TAKE AWAY, không hoa hồng → mang về | Luật `$m3.service_rules` (cùng luật delivery của `$partner.pos`: có hoa hồng hoặc 0 khách = giao hàng) |
+| 2.1 RETAIL | — | 1 HĐ NCB·Gateway T5/2026, 58.000 đ, 0 khách, không bàn | Mang về |
+| Khung giờ | HĐ 0h–5h nằm ở "Sáng" | `daypart_of` cũ coi 0–10h là Sáng → 9 HĐ mở sau nửa đêm bị xếp Sáng | Khung Khuya quấn qua nửa đêm (`$m3.daypart`) |
 
-Trưa + Tối = 63,6% doanh thu. **Sáng và chiều là hai vùng trũng.**
-Riêng khung khuya: chỉ 215 bill nhưng tạo 11,8% doanh thu — AOV cao vượt trội,
-đây là đặc trưng NJFB và là cơ hội chưa khai thác hết.
+Số tham chiếu sau sửa (7 CH · T1–T10/2026): **Net M1 = 48.179.853.310 đ · TC 97.979 · Guest 191.865**.
+Tại chỗ 89.813 HĐ / 45.084,9 tr (cũ 89.587 HĐ / 44.805,4 tr — nay gồm 7 HĐ Booking + 219 HĐ Grab Dine Out).
+Mang về 7.909 HĐ · Giao hàng 138 HĐ · Corporate/Tiệc 120 HĐ.
 
-**Kênh bán:** TẠI CHỖ 93,7% · MANG VỀ 3,9% · CORPORATE 2,3% · GRAB 0,2%.
-Các kênh có **cấu trúc biên hoàn toàn khác nhau** — Grab thu chiết khấu 20–25%,
-nên doanh thu Grab tăng có thể **làm giảm lợi nhuận tuyệt đối**. Phải theo dõi riêng biên từng kênh, không gộp.
+## 4. Luật nghiệp vụ (đặt ở `data_contract.json → $m3`, không hardcode trong JS)
 
-> **Ngưỡng độ sâu cho aggregator:** kênh chiếm dưới 1% doanh thu chuỗi chỉ báo cáo 3 dòng,
-> không dựng slide riêng. Grab hiện 0,2%.
+- **Kênh phục vụ** (mỗi HĐ đúng 1): Tại chỗ · Mang về · Giao hàng · Corporate/Tiệc (`service_rules`, xét từ trên xuống).
+- **Nguồn khách** (nhãn phụ, không cộng tổng kênh): Walk-in · Booking · Grab Dine Out · GrabFood (giao hàng) · Voucher đối tác
+  — lấy đúng `partner_of_bill` của M7/M9 nên Grab Dine Out ở M3 = M9.
+- **Nhóm PTTT**: Chuyển khoản (TRANSFER, ATM) · Thẻ (VISA, MASTER, JCB, AMEX) · Tiền mặt · Ví/Nền tảng (GRAB DEBIT, HeoVang Scan)
+  · Công nợ doanh nghiệp (CTY…/CÔNG TY…, chuẩn hoá BDS→BĐS, SON KIM→SƠN KIM, khoảng trắng) · Voucher/Trả trước (Cash Voucher, Đặt cọc)
+  · **Trả kết hợp** (mọi PTTT có dấu phẩy — bảng kê không có số tiền từng phần nên không phân bổ được) · Chưa ghi nhận PTTT.
+- **Phí** (`$m3.fees`, có `from` = ngày hiệu lực): chỉ Tiền mặt = 0. GrabFood, phí cà thẻ, phí ví = `null` → màn hình hiện `—`.
+- **Khung giờ** (theo giờ vào): Sáng 06:00–10:59 (5 giờ) · Trưa 11:00–14:59 (4) · Chiều 15:00–17:59 (3) · Tối 18:00–21:59 (4)
+  · Khuya 22:00–23:59 (2, + HĐ mở sau 0h). Ngày mở cửa chuẩn 18 giờ. Net/giờ = Net ÷ (số giờ × số ngày có dữ liệu).
+- **Thời gian ngồi**: chỉ HĐ kênh Tại chỗ; giờ ra < giờ vào = qua nửa đêm; > 240′ loại và đếm riêng (T1–T10, 7 CH: 2.225 HĐ).
+- **Net/bàn/ngày** = Net tại chỗ ÷ Σ(số bàn × số ngày có dữ liệu) theo CH × tháng. Số bàn = mã bàn có HĐ Tại chỗ trong tháng (bỏ bàn ảo mang về/Grab/Corporate).
+- **Khách tiệc** = HĐ ≥ 10 khách (`$guest_segment` của M1). Dòng đối soát thuộc **Khách lẻ** (đúng định nghĩa M1: lẻ = daily − daily_party) → Lẻ + Tiệc = Tất cả.
+- **Tài khoản thu ngân**: khoá = CH × tên POS. Gộp `Hung Ngo Thanh` → `Ngô Thanh Hùng` (Empress Tower: tên cũ T1→T4, tên mới T4→T11, giao nhau đúng T4 = đổi tên tài khoản; IFC tương tự).
+  `Cashier 1` ở NCB·SKC và NJFB·The Crest giữ riêng. `Cashier - JFB SSV` (T3–T6) và `… - Trần Ngọc Trâm` (T6–T11) **chưa đủ căn cứ** — giữ riêng.
 
-**Thời gian ngồi bàn:** đo được trên **73.349 hoá đơn** — trung bình **55 phút**, trung vị **40 phút**.
-Chênh lệch giữa hai số cho thấy phân bố lệch phải: một nhóm nhỏ khách ngồi rất lâu kéo trung bình lên.
-Đây là đầu vào của vòng quay bàn — chỉ còn thiếu số chỗ ngồi.
+## 5. Cấp lọc tối đa từng module (rà theo dữ liệu + code ngày 27/11/2026)
 
-**Năng suất nhân viên:** 39 nhân viên, chênh lệch rất lớn — người dẫn đầu 701tr, người thứ 5 chỉ 270tr.
-Đây là đòn bẩy tăng doanh thu **không tốn đồng ngân sách marketing nào**.
+Ghi ở `data_contract.json → $filter_level`.
 
-## 5. ⛔ Đang chặn bởi gì
+| Module | Lọc cửa hàng tới cấp | Lọc kỳ | Căn cứ |
+|---|---|---|---|
+| M0 Scorecard | cửa hàng | tháng | store_month qua `inScope` |
+| M1 Doanh thu & Tăng trưởng | cửa hàng | ngày | daily + store_month |
+| M2 Menu & Biên lợi nhuận | cửa hàng | tháng | product_month (cogs_flags chỉ tới brand) |
+| M3 Công suất & Kênh bán | cửa hàng | tháng | m3_* tháng × CH; ngày có dữ liệu từ daily |
+| M4 Ngân sách Marketing | brand (Extra: toàn chuỗi) | quý | budget_brand/channel; budget_extra toàn chuỗi |
+| M5 Digital Ads | brand | tháng | brand suy từ tên chiến dịch (6,9% chi tiêu chưa gán — chốt 10) |
+| M6 Social Media | brand (fanpage) | tháng | social_month |
+| M7 Promotion (7.1, 7.2) | brand (7.2: cửa hàng) | tháng (7.2: ngày · 7.1: kỳ chương trình) | promo_month · fact_promo_day |
+| M8 CRM · Voucher (8.1 Zalo OA) | toàn chuỗi | tháng (8.1: ngày) | crm_month · oa_daily |
+| M9 Partnership | brand | tháng | partner_fact (có cột store nhưng view lọc brand) |
+| M10 Booking & Sự kiện | brand | tháng | booking (Outlet → brand) |
+| M11 Đặt bàn | brand | tháng | reservation.json (đơn theo brand là ước tính) |
+| III Insight & Cảnh báo | cửa hàng | tháng | theo module nguồn |
 
-**Thiếu số chỗ ngồi mỗi bàn.** Đã có 217 bàn · 18 khu vực · giờ chính xác tới phút,
-nhưng không có số ghế nên **không tính được**:
+## 6. Sổ thiếu dữ liệu (đưa vào D1 — KHÔNG hiện trên M3)
 
-- Vòng quay bàn = `số bill ÷ số bàn ÷ số ngày`
-- Doanh thu / chỗ ngồi = `Net ÷ tổng chỗ ngồi`
-- Tỷ lệ lấp đầy theo khung giờ × khu vực
+| # | Thiếu | Ảnh hưởng | Ai cung cấp |
+|---|---|---|---|
+| 1 | **90 HĐ nghi gõ nhầm Số khách trên POS** (Net/khách < 30.000 đ) — nặng nhất: NDC·39 NTMK 10/11/2026 HĐ NMT23214 **773.912.630 khách** / 691.740 đ; NCB·Empress 29/09 NET12214 5.017 khách; NCB·Gateway 12/05 GW0037 1.111 khách; NCB·Mett 29/10 NTM65241 994 khách. Danh sách: `M3_nghiem_thu/L0_HD_nghi_sai_so_khach.csv` | **Guest/TA sai ở M0 · M1 · M3**: NDC·NTMK T11 Guest = 773.914.224 → TA = 1 đ; NCB·Empress T9 TA ≈ 80k thay vì ≈ 220k; HĐ bị xếp nhầm "khách tiệc" | Vận hành sửa Số khách trên iPOS rồi xuất lại bảng kê |
+| 2 | HĐ NTC0605 (Crest 18/05) có trong bảng kê, không có trong báo cáo doanh thu ngày | Dòng đối soát −655.200 đ | Kế toán / iPOS kiểm báo cáo ngày |
+| 3 | Sơ đồ bàn & số ghế chính thức (`dim_table`) | Net/bàn/ngày đang dùng số bàn đo từ POS; chưa có vòng quay bàn, doanh thu/ghế | Ops |
+| 4 | Tỷ lệ phí: hoa hồng GrabFood theo hợp đồng, phí cà thẻ (MDR), phí ví | Net thực thu hiện `—` (POS ghi hoa hồng ≈ 33,3% trên HĐ giao hàng nhưng cần số hợp đồng) | Tài chính nhập vào `$m3.fees` |
+| 5 | Số tiền từng phần của HĐ trả tách (1.541 HĐ · 1,50 tỷ T1–T10) | Không phân bổ được về từng PTTT → nhóm "Trả kết hợp" | iPOS: xuất báo cáo thanh toán chi tiết |
+| 6 | Giờ công (`fact_cost`) | Chưa tính được năng suất / doanh thu theo giờ lao động | HR |
+| 7 | Giờ mở cửa thực tế từng CH | % thời gian mở cửa dùng ngày chuẩn 06:00–24:00 | Ops |
+| 8 | Xác nhận `Cashier - JFB SSV` và `… - Trần Ngọc Trâm` là một người hay không | Gộp tài khoản | Quản lý NJFB·SSV |
+| 9 | DiningCity / Member CRM ở cấp hoá đơn | Nguồn khách chưa tách được (DiningCity nhập tay ở M9; Member thuộc M8) | Đối tác · CRM |
 
-**Cần:** Ops cung cấp sơ đồ mặt bằng. Đây là một trong ba việc mở khoá nhiều module nhất.
+## 7. Nghiệm thu
 
-Ngoài ra **thiếu `fact_cost`** (giờ công) nên chưa có `Doanh thu / giờ lao động`.
+`node scripts/test-m3.mjs --md docs/modules/M3_nghiem_thu/ket_qua_test_node.md` — 27/11/2026: **99 PASS · 0 FAIL** trên 6 bộ lọc A–F
+(T1–T12, T14, T16, T17, T19–T21, T25). Kiểm trên localhost: T13 (quét DOM: không còn `\d+\.\d{1,2} tỷ|tr`, không còn số ≥ 10.000 thiếu phân cách) PASS ·
+T15 PASS · T16 trên giao diện (gạt Khách tiệc ↔ Tất cả: phần trên khối Khung giờ giữ nguyên từng ký tự) PASS ·
+T18 in PDF A4 ngang (A 13 trang · B 12 trang), không khối nào cắt, dòng "Đang xem" + số trang mỗi trang PASS.
+Thanh lọc chung: T22 · T23 · T24 · T25 · T26 PASS trên giao diện; T27 PASS trong Node. Chi tiết: `M3_nghiem_thu/ket_qua_test_browser.md`.
+**Tổng: 27/27 test PASS** (Node 100 lượt PASS · 0 FAIL trên 6 bộ lọc + 10 kiểm trên trình duyệt).
 
-## 6. Checklist nâng cấp
+## 8. Thanh lọc chung toàn Hub (mục 0B — làm 27/11/2026, user duyệt sửa code hệ thống)
 
-- [ ] **Xin số chỗ ngồi từ Ops** → mở vòng quay bàn, doanh thu/chỗ, tỷ lệ lấp đầy → hoàn tất P3
-- [x] ~~Dùng khoá `dwell_store`~~ ✅ có đường TB chuỗi 55 phút, cửa hàng trên mức TB tô cảnh báo
-- [x] ~~Dùng khoá `payment`~~ ✅ **AOV VISA 477k vs tiền mặt 334k** — hai tệp khách khác nhau
-- [ ] **Biên theo kênh** — cần gắn `commission_%` vào `dim_channel` *(Grab 20–25%)*
-- [ ] Thêm **AOV/nhân viên** và tỷ lệ gợi ý bán thêm *(dữ liệu `staff.aov` đã có)*
-- [ ] Ghép daypart × brand để thấy khung khuya là đặc trưng NJFB chứ không phải toàn chuỗi
+Ngoại lệ QT1.2 đã được user duyệt; làm theo kiểu tương thích ngược để các cổng không đổi hành vi:
+
+- `src/context/FilterContext.tsx` — thêm `filters.stores` (mã dim_store) là nguồn duy nhất của `inScope()`;
+  `filters.scope` / `filters.brand` vẫn còn, **suy ra** từ `stores` (cùng 1 brand → brand đó, ngoài 7 CH chính → 'all');
+  `setScope` / `setBrand` cũ vẫn chạy (ghi vào `stores`). Thêm `setStores`, `setPeriod` (Từ > Đến tự đổi chỗ), `resetFilters`, `scopeText`,
+  hàm `storeScopeLabel`. URL hash `#<màn>?st=…&from=…&to=…` (đọc khi mở trang / dán link, ghi bằng `replaceState`); link cũ `#m3` vẫn chạy.
+  **Tự nâng cấp lọc**: màn có `$filter_level` = brand/chain thì `inScope` dùng phạm vi đã nâng (cả brand / toàn chuỗi) — tử số và mẫu số
+  của màn luôn cùng phạm vi, đúng như dòng thông báo.
+- `src/components/layout/FilterBar.tsx` — viết lại giao diện: cây Cửa hàng (checkbox, một phần, tìm nhanh, "Cửa hàng khác" mặc định tắt,
+  bỏ hết → về Toàn chuỗi + nhắc) · ô Kỳ (2 cột, nút nhanh Tháng này/Tháng trước/Quý này/YTD/12 tháng, ⚠ tháng chưa đủ ngày, dòng "So với")
+  · "Đang xem" + Đặt lại · dòng thông báo cấp lọc · bản in là dòng chữ. Props cũ giữ nguyên nên `App.tsx` không phải sửa.
+- `scripts/build-data.mjs` — chép `$filter_level.modules` sang `data.json.filter_level`.
+- `MenuView` · `InsightsView` · `RevenueView` — chỉ thêm `filters.stores` vào mảng deps của `useMemo` (trước đó nhớ đệm theo brand/scope,
+  chọn 1 CH trong cùng brand sẽ không tính lại).
+
+## 9. Biên & hướng tiếp
+
+- Grab giao hàng chỉ 0,04% Net — dưới ngưỡng 1% nên chỉ báo cáo 3 dòng, không dựng slide riêng.
+- Trưa + Tối = 63% Net trên 44% thời gian mở cửa; Sáng 19,3% Net / 27,8% thời gian; Khuya 0,5% Net (số cũ "11,8%" là do lỗi gán khung giờ).
+- Thẻ 40,3% · Chuyển khoản 33,9% · Tiền mặt 15,2% Net (T1–T10, 7 CH); NCB·SKC cao nhất 20,8% tiền mặt.

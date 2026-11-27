@@ -515,6 +515,417 @@
     "lost_default": "Khác",
     "lost_blank": "Không ghi lý do"
   },
+  "$m3": {
+    "$doc": "M3 · CÔNG SUẤT & KÊNH BÁN — nguồn sự thật DUY NHẤT cho: khung giờ, kênh phục vụ, nguồn khách, nhóm phương thức thanh toán, tỷ lệ phí, ngưỡng thời gian ngồi, gộp tài khoản thu ngân. Đọc bởi tools/build_month.py (ETL cấp hoá đơn → sheet m3_*) và scripts/build-data.mjs (loader → src/data/capacity.json → CapacityView). Net = cột `Tổng tiền` của bảng kê = cùng base với M1 (đã gồm VAT và phí phục vụ: Tổng tiền = Tổng tiền (không bao gồm VAT) + Thuế; Tổng tiền (không bao gồm VAT) = Thanh toán sau giảm giá + Phí dịch vụ).",
+    "net_label": "Net (đã gồm VAT & phí phục vụ)",
+    "daypart": [
+      {
+        "code": "SANG",
+        "label": "Sáng",
+        "from": 6,
+        "to": 10,
+        "hours": 5,
+        "range": "06:00–10:59"
+      },
+      {
+        "code": "TRUA",
+        "label": "Trưa",
+        "from": 11,
+        "to": 14,
+        "hours": 4,
+        "range": "11:00–14:59"
+      },
+      {
+        "code": "CHIEU",
+        "label": "Chiều",
+        "from": 15,
+        "to": 17,
+        "hours": 3,
+        "range": "15:00–17:59"
+      },
+      {
+        "code": "TOI",
+        "label": "Tối",
+        "from": 18,
+        "to": 21,
+        "hours": 4,
+        "range": "18:00–21:59"
+      },
+      {
+        "code": "KHUYA",
+        "label": "Khuya",
+        "from": 22,
+        "to": 5,
+        "hours": 2,
+        "range": "22:00–23:59 (+ HĐ mở sau 0h)"
+      }
+    ],
+    "$daypart_note": "Biên giờ theo GIỜ VÀO của hoá đơn. `hours` = số giờ của khung trong ngày mở cửa chuẩn 06:00–24:00 (18 giờ) — mẫu số của Net/giờ và % thời gian mở cửa. Khung Khuya quấn qua nửa đêm: HĐ mở 00:00–05:59 (9 HĐ T1–T11/2026) thuộc Khuya — bản trước xếp nhầm vào Sáng. HĐ không có giờ vào → NA (Không rõ giờ).",
+    "service": [
+      {
+        "code": "TAI_CHO",
+        "label": "Tại chỗ"
+      },
+      {
+        "code": "MANG_VE",
+        "label": "Mang về"
+      },
+      {
+        "code": "GIAO_HANG",
+        "label": "Giao hàng"
+      },
+      {
+        "code": "CORPORATE",
+        "label": "Corporate/Tiệc"
+      },
+      {
+        "code": "KHAC",
+        "label": "Chưa phân loại"
+      }
+    ],
+    "service_rules": [
+      {
+        "raw_re": "^tại chỗ$",
+        "service": "TAI_CHO"
+      },
+      {
+        "raw_re": "^booking$",
+        "service": "TAI_CHO",
+        "why": "BOOKING là NGUỒN khách (đặt bàn trước), không phải kênh phục vụ — 10 HĐ T9–T11/2026 đều có bàn (Lầu 1 · INSIDE), 2,9 khách/HĐ."
+      },
+      {
+        "raw_re": "^mang về$",
+        "service": "MANG_VE"
+      },
+      {
+        "raw_re": "^corporate$",
+        "service": "CORPORATE"
+      },
+      {
+        "raw_re": "^retail$",
+        "service": "MANG_VE",
+        "why": "RETAIL = bán lẻ hàng mang đi (1 HĐ NCB·Gateway T5/2026, 58.000 đ, 0 khách, không bàn)."
+      },
+      {
+        "raw_re": "grab",
+        "delivery": true,
+        "service": "GIAO_HANG",
+        "why": "Đơn nền tảng có Hoa hồng trên POS hoặc Số khách = 0 = GIAO HÀNG (cùng luật delivery của $partner.pos). Bằng chứng T1–T11/2026: GRAB 99 HĐ (NCB·The Mett, 0 khách, bàn 'Kênh GRAB (GF-…)', hoa hồng = 33,3% Net); GRABFOOD tại The Mett 44 HĐ (0–1 khách, hoa hồng 33,3%)."
+      },
+      {
+        "raw_re": "grab",
+        "zone_re": "take ?-?away|mang về",
+        "service": "MANG_VE"
+      },
+      {
+        "raw_re": "grab",
+        "service": "TAI_CHO",
+        "why": "GRABFOOD không hoa hồng, có khách ngồi = Grab Dine Out ăn tại quán. Bằng chứng: NDC·39 NTMK 188 HĐ (khu OUTSIDE, bàn 'GRABFOOD - OUTSIDE', 2 khách/HĐ, AOV 951k) + NJFB·The Crest 70 HĐ (khu Trệt, bàn 'GRAB DEBIT - Trệt', 3 khách/HĐ, AOV 1,88tr), PTTT GRAB DEBIT, hoa hồng 0."
+      }
+    ],
+    "service_default": "KHAC",
+    "source": [
+      {
+        "code": "WALK_IN",
+        "label": "Walk-in"
+      },
+      {
+        "code": "BOOKING",
+        "label": "Booking"
+      },
+      {
+        "code": "GRAB_DO",
+        "label": "Grab Dine Out"
+      },
+      {
+        "code": "GRABFOOD",
+        "label": "GrabFood (giao hàng)"
+      },
+      {
+        "code": "PARTNER_VOUCHER",
+        "label": "Voucher đối tác"
+      }
+    ],
+    "source_rules": [
+      {
+        "raw_re": "^booking$",
+        "source": "BOOKING"
+      },
+      {
+        "partner": "P03",
+        "source": "GRAB_DO"
+      },
+      {
+        "partner": "P11",
+        "source": "GRABFOOD"
+      },
+      {
+        "partner_basis": "CTKM",
+        "source": "PARTNER_VOUCHER"
+      }
+    ],
+    "source_default": "WALK_IN",
+    "$source_note": "Nguồn khách là NHÃN PHỤ — mỗi HĐ một nhãn, không cộng vào tổng kênh. Đối tác lấy đúng luật monthly_lib.partner_of_bill (M7 · M9) nên số Grab Dine Out ở M3 = M9. DiningCity không để lại dấu vết trên POS (nhập tay ở M9) và Member CRM thuộc M8 — chưa gắn được ở cấp hoá đơn, ghi ở sổ thiếu D1.",
+    "pay_groups": [
+      {
+        "code": "TRANSFER",
+        "label": "Chuyển khoản"
+      },
+      {
+        "code": "CARD",
+        "label": "Thẻ"
+      },
+      {
+        "code": "CASH",
+        "label": "Tiền mặt"
+      },
+      {
+        "code": "WALLET",
+        "label": "Ví / Nền tảng"
+      },
+      {
+        "code": "CORP_DEBT",
+        "label": "Công nợ doanh nghiệp"
+      },
+      {
+        "code": "PREPAID",
+        "label": "Voucher / Trả trước"
+      },
+      {
+        "code": "COMBO",
+        "label": "Trả kết hợp"
+      },
+      {
+        "code": "NONE",
+        "label": "Chưa ghi nhận PTTT"
+      }
+    ],
+    "pay_rules": [
+      {
+        "re": "^$|^\\(không rõ\\)$",
+        "group": "NONE"
+      },
+      {
+        "re": ",",
+        "group": "COMBO",
+        "why": "Bảng kê chỉ ghi tên các phương thức của HĐ trả tách (vd 'VISA,TRANSFER'), KHÔNG có số tiền từng phần — không phân bổ được, để nhóm riêng."
+      },
+      {
+        "re": "^(transfer|atm)$",
+        "group": "TRANSFER"
+      },
+      {
+        "re": "^(visa|master|jcb|american express)$",
+        "group": "CARD"
+      },
+      {
+        "re": "^tiền mặt$",
+        "group": "CASH"
+      },
+      {
+        "re": "^grab debit$|^heovang scan$",
+        "group": "WALLET"
+      },
+      {
+        "re": "^(cty|công ty)\\b",
+        "group": "CORP_DEBT"
+      },
+      {
+        "re": "^cash voucher$|voucher|^đặt cọc$",
+        "group": "PREPAID"
+      }
+    ],
+    "cash_group": "CASH",
+    "corp_name_norm": [
+      [
+        "\\s+",
+        " "
+      ],
+      [
+        "\\(\\s+",
+        "("
+      ],
+      [
+        "\\s+\\)",
+        ")"
+      ],
+      [
+        "\\bBDS\\b",
+        "BĐS"
+      ],
+      [
+        "\\bS[OƠ]N KIM\\b",
+        "SƠN KIM"
+      ]
+    ],
+    "fees": [
+      {
+        "key": "GIAO_HANG",
+        "basis": "service",
+        "label": "Hoa hồng nền tảng giao hàng",
+        "rate": null,
+        "from": "2026-01-01",
+        "note": "Chờ hợp đồng Grab — ô nhập tay. POS có ghi Hoa hồng trên từng HĐ giao hàng (hiện ≈33,3%), nhưng tỷ lệ chính thức phải lấy từ hợp đồng."
+      },
+      {
+        "key": "CARD",
+        "basis": "pay_group",
+        "label": "Phí cà thẻ (MDR)",
+        "rate": null,
+        "from": "2026-01-01",
+        "note": "Chờ biểu phí ngân hàng — ô nhập tay."
+      },
+      {
+        "key": "CASH",
+        "basis": "pay_group",
+        "label": "Tiền mặt",
+        "rate": 0,
+        "from": "2026-01-01",
+        "note": "Tiền mặt không phát sinh phí thanh toán."
+      },
+      {
+        "key": "WALLET",
+        "basis": "pay_group",
+        "label": "Phí ví / nền tảng",
+        "rate": null,
+        "from": "2026-01-01",
+        "note": "Chờ biểu phí — ô nhập tay."
+      }
+    ],
+    "$fees_note": "rate = tỷ lệ trên Net (0,025 = 2,5%). Để null = CHƯA CÓ → màn hình hiện '—', không tự đặt số giả định. Nhiều mức theo thời gian: thêm dòng cùng key với `from` mới.",
+    "dwell": {
+      "max_min": 240,
+      "service": [
+        "TAI_CHO"
+      ]
+    },
+    "$dwell_note": "Thời gian ngồi = Giờ ra − Giờ vào, chỉ tính HĐ kênh phục vụ Tại chỗ (mang về / giao hàng không ngồi bàn). Giờ ra < giờ vào = qua nửa đêm (+24h). HĐ > max_min phút = nghi đóng bill trễ → loại khỏi trung bình/trung vị và đếm riêng.",
+    "pseudo_table_re": "take ?-?away|mang về|^ta\\s?\\d|grab|corporate|^kênh",
+    "$table_note": "Số bàn = số mã bàn KHÁC NHAU có HĐ Tại chỗ trong tháng tại cửa hàng (bỏ bàn ảo mang về / Grab / Corporate) — đo từ POS vì dim chưa có sơ đồ bàn chính thức (sổ thiếu D1). Net/bàn/ngày = Net tại chỗ ÷ Σ(số bàn × số ngày có dữ liệu) theo từng cửa hàng × tháng.",
+    "staff_alias": [
+      {
+        "store": "NCB_ET",
+        "from": "Hung Ngo Thanh",
+        "to": "Ngô Thanh Hùng",
+        "why": "Cùng Empress Tower; 'Ngô Thanh Hùng' dùng T1→T4/2026, 'Hung Ngo Thanh' T4→T11/2026 — nối tiếp, giao nhau đúng T4 = đổi tên tài khoản."
+      },
+      {
+        "store": "IFC_SIG",
+        "from": "Hung Ngo Thanh",
+        "to": "Ngô Thanh Hùng",
+        "why": "Cùng người hỗ trợ IFC (T2 và T7–T8/2026)."
+      }
+    ],
+    "$staff_note": "Khoá tài khoản = cửa hàng × tên POS: 'Cashier 1' ở NCB·SKC và NJFB·The Crest là hai tài khoản khác nhau, KHÔNG gộp. 'Cashier - JFB SSV' (T3–T6) và 'Cashier - JFB SSV - Trần Ngọc Trâm' (T6–T11) chưa đủ căn cứ là cùng người — giữ riêng, ghi sổ thiếu D1."
+  },
+  "$filter_level": {
+    "$doc": "CẤP LỌC TỐI ĐA của dữ liệu từng module — rà theo dữ liệu thật + code view ngày 27/11/2026 (brief M3 bản Tài chính, mục 0B). store = lọc tới từng cửa hàng (dim_store.code); brand = chỉ tới brand; chain = chỉ toàn chuỗi. Thanh lọc chung đọc khối này để hiện dòng thông báo khi người dùng chọn chi tiết hơn mức dữ liệu cho phép (CHƯA nối vào FilterBar — chờ duyệt phạm vi sửa code hệ thống, xem docs/modules/M3_Cong_suat_Kenh.md §8).",
+    "modules": {
+      "m0": {
+        "name": "M0 Scorecard",
+        "store": "store",
+        "time": "month",
+        "basis": "store_month (tháng × cửa hàng) qua inScope"
+      },
+      "m1": {
+        "name": "M1 Doanh thu & Tăng trưởng",
+        "store": "store",
+        "time": "day",
+        "basis": "daily (ngày × cửa hàng) + store_month"
+      },
+      "m2": {
+        "name": "M2 Menu & Biên lợi nhuận",
+        "store": "store",
+        "time": "month",
+        "basis": "product_month (tháng × cửa hàng × món); cogs_flags chỉ tới brand"
+      },
+      "m3": {
+        "name": "M3 Công suất & Kênh bán",
+        "store": "store",
+        "time": "month",
+        "basis": "m3_* (tháng × cửa hàng, dựng từ bảng kê hoá đơn); ngày có dữ liệu từ daily"
+      },
+      "m4": {
+        "name": "M4 Ngân sách Marketing",
+        "store": "brand",
+        "time": "quarter",
+        "basis": "budget_brand / budget_channel theo quý; budget_extra chỉ toàn chuỗi",
+        "note": "phần Extra: chain"
+      },
+      "m5": {
+        "name": "M5 Digital Ads",
+        "store": "brand",
+        "time": "month",
+        "basis": "ads_campaign_detail · ads_brand (brand suy từ tên chiến dịch, 6,9% chi tiêu chưa gán brand — chốt QA 10)"
+      },
+      "m6": {
+        "name": "M6 Social Media",
+        "store": "brand",
+        "time": "month",
+        "basis": "social_month theo fanpage (brand) × tháng"
+      },
+      "m7": {
+        "name": "M7 Promotion (7.1, 7.2)",
+        "store": "brand",
+        "time": "month",
+        "basis": "promo_month · nature theo brand × tháng; M7.2 (m72) lọc tới cửa hàng × ngày (fact_promo_day); M7.1 (m71) theo kỳ chương trình"
+      },
+      "m8": {
+        "name": "M8 CRM · Voucher (8.1 Zalo OA)",
+        "store": "chain",
+        "time": "month",
+        "basis": "crm_month · voucher_month toàn chuỗi; Zalo OA (m81) toàn chuỗi × ngày"
+      },
+      "m9": {
+        "name": "M9 Partnership",
+        "store": "brand",
+        "time": "month",
+        "basis": "partner_fact (có cột store nhưng view lọc theo brand)"
+      },
+      "m10": {
+        "name": "M10 Booking & Sự kiện",
+        "store": "brand",
+        "time": "month",
+        "basis": "booking (Outlet → brand), lead chủ yếu NDC"
+      },
+      "m11": {
+        "name": "M11 Đặt bàn",
+        "store": "brand",
+        "time": "month",
+        "basis": "reservation.json theo brand × tháng báo cáo iPOS (đơn theo brand là ước tính phân bổ)"
+      },
+      "r1": {
+        "name": "III Insight & Cảnh báo",
+        "store": "store",
+        "time": "month",
+        "basis": "theo module nguồn (store_month · daily qua inScope)"
+      },
+      "m62": {
+        "name": "M6.2 Social Auto",
+        "store": "brand",
+        "time": "day",
+        "basis": "API fanpage; ẩn thanh lọc"
+      },
+      "m71": {
+        "name": "M7.1 Pre-Analytics",
+        "store": "brand",
+        "time": "program",
+        "basis": "Pre_Analysis_2026 theo kỳ chương trình"
+      },
+      "m72": {
+        "name": "M7.2 Promotion Tracking",
+        "store": "store",
+        "time": "day",
+        "basis": "fact_promo_day (ngày × cửa hàng)"
+      },
+      "m81": {
+        "name": "M8.1 Zalo OA",
+        "store": "chain",
+        "time": "day",
+        "basis": "oa_daily; ẩn thanh lọc"
+      }
+    }
+  },
   "sheets": {
     "dim_store": {
       "tier": "master",
@@ -1910,6 +2321,144 @@
         "tc"
       ],
       "desc": "Doanh thu theo phương thức thanh toán × tháng × cửa hàng."
+    },
+    "m3_channel": {
+      "tier": "monthly",
+      "monthCol": "month",
+      "key": [
+        "month",
+        "store",
+        "seg",
+        "service",
+        "source",
+        "chan_raw"
+      ],
+      "cols": [
+        "month",
+        "store",
+        "seg",
+        "service",
+        "source",
+        "chan_raw",
+        "net",
+        "tc",
+        "guest",
+        "commission"
+      ],
+      "desc": "M3 · Kênh phục vụ × nguồn khách × nhãn Nguồn gốc của POS × phân khúc (solo/party) × tháng × cửa hàng. Mỗi HĐ thuộc ĐÚNG MỘT kênh phục vụ (luật $m3.service_rules)."
+    },
+    "m3_daypart": {
+      "tier": "monthly",
+      "monthCol": "month",
+      "key": [
+        "month",
+        "store",
+        "seg",
+        "daypart"
+      ],
+      "cols": [
+        "month",
+        "store",
+        "seg",
+        "daypart",
+        "net",
+        "tc",
+        "guest"
+      ],
+      "desc": "M3 · Khung giờ (mã $m3.daypart, NA = không rõ giờ) × phân khúc × tháng × cửa hàng."
+    },
+    "m3_heat": {
+      "tier": "monthly",
+      "monthCol": "month",
+      "key": [
+        "month",
+        "store",
+        "seg",
+        "dow",
+        "hour_in"
+      ],
+      "cols": [
+        "month",
+        "store",
+        "seg",
+        "dow",
+        "hour_in",
+        "net",
+        "tc"
+      ],
+      "desc": "M3 · Thứ (0 = Thứ 2 … 6 = CN) × giờ vào × phân khúc × tháng × cửa hàng."
+    },
+    "m3_dwell": {
+      "tier": "monthly",
+      "monthCol": "month",
+      "key": [
+        "month",
+        "store",
+        "seg"
+      ],
+      "cols": [
+        "month",
+        "store",
+        "seg",
+        "n",
+        "sum_min",
+        "n_over",
+        "n_invalid",
+        "hist"
+      ],
+      "desc": "M3 · Thời gian ngồi HĐ Tại chỗ: n HĐ hợp lệ (0…$m3.dwell.max_min phút), tổng phút, số HĐ vượt ngưỡng (loại), số HĐ thiếu giờ ra; hist = 'phút:số HĐ,…' để tính trung vị chính xác."
+    },
+    "m3_zone": {
+      "tier": "monthly",
+      "monthCol": "month",
+      "key": [
+        "month",
+        "store",
+        "service",
+        "zone"
+      ],
+      "cols": [
+        "month",
+        "store",
+        "service",
+        "zone",
+        "net",
+        "tc"
+      ],
+      "desc": "M3 · Khu vực bàn × kênh phục vụ × tháng × cửa hàng."
+    },
+    "m3_staff": {
+      "tier": "monthly",
+      "monthCol": "month",
+      "key": [
+        "month",
+        "store",
+        "staff"
+      ],
+      "cols": [
+        "month",
+        "store",
+        "staff",
+        "net",
+        "tc",
+        "guest"
+      ],
+      "desc": "M3 · Doanh thu theo tài khoản thu ngân POS (cột Nhân viên) × tháng × cửa hàng. Gộp tài khoản: $m3.staff_alias."
+    },
+    "m3_cap": {
+      "tier": "monthly",
+      "monthCol": "month",
+      "key": [
+        "month",
+        "store"
+      ],
+      "cols": [
+        "month",
+        "store",
+        "tables",
+        "days"
+      ],
+      "desc": "M3 · Số bàn có HĐ Tại chỗ (bỏ bàn ảo $m3.pseudo_table_re) và số ngày có HĐ trong tháng × cửa hàng."
     },
     "dwell": {
       "tier": "snapshot",

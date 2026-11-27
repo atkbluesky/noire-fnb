@@ -427,6 +427,98 @@ function validate(tables, stores, over, scan = {}) {
 /* ════════════════════════════════════════════════════════════════════
    4. DỰNG data.json  (khối POS)
    ════════════════════════════════════════════════════════════════════ */
+/* ════════════════════════════════════════════════════════════════════
+   M3 · CÔNG SUẤT & KÊNH BÁN — gói cấp hoá đơn theo tháng × cửa hàng (thêm 27/11/2026)
+   Luật ở data_contract.json → $m3. Mọi khối dựng từ CÙNG một danh sách hoá đơn
+   (tools/build_month.py → m3_sheets) nên Σ kênh = Σ PTTT = Σ khung giờ = Σ thứ×giờ.
+   Phần bảng kê lệch báo cáo doanh thu ngày (nguồn M1) đi thành dòng `adj` riêng —
+   không vá số trong view (NT1/NT2), không giấu.
+   ════════════════════════════════════════════════════════════════════ */
+function buildM3(tables, store_month, daily, qaAdd) {
+  const C = CONTRACT.$m3 ?? {};
+  const ch = T(tables, 'm3_channel');
+  if (!ch.length) return null;
+  const lc = (v) => normName(v);
+  const payRules = (C.pay_rules ?? []).map((r) => ({ re: new RegExp(r.re, 'u'), group: r.group }));
+  const corpNorm = (C.corp_name_norm ?? []).map(([a, b]) => [new RegExp(a, 'giu'), b]);
+  const payGroup = (p) => {
+    const n = lc(p);
+    for (const r of payRules) if (r.re.test(n)) return r.group;
+    return null;
+  };
+  const payLabel = (p, g) => {
+    let s = String(p ?? '').trim();
+    if (g === 'CORP_DEBT') for (const [re, b] of corpNorm) s = s.replace(re, b);
+    return s.trim() || '(không ghi)';
+  };
+  const alias = new Map((C.staff_alias ?? []).map((a) => [`${a.store}|${a.from}`, a.to]));
+
+  const pay = [], unmapped = new Set();
+  for (const r of T(tables, 'payment')) {
+    const g = payGroup(r.pttt);
+    if (!g) unmapped.add(r.pttt);
+    pay.push([r.month, r.store, g ?? 'UNMAPPED', payLabel(r.pttt, g), n0(r.net), n0(r.tc)]);
+  }
+  // Đối soát với M1: store_month (báo cáo doanh thu ngày) − Σ bảng kê, từng tháng × cửa hàng
+  const bill = {};
+  for (const r of ch) {
+    const k = `${r.month}|${r.store}`;
+    const o = (bill[k] ||= { net: 0, tc: 0, guest: 0 });
+    o.net += n0(r.net); o.tc += n0(r.tc); o.guest += n0(r.guest);
+  }
+  const m3Months = new Set(ch.map((r) => r.month));
+  const adj = [];
+  for (const r of store_month) {
+    if (!m3Months.has(r.month)) continue;
+    const b = bill[`${r.month}|${r.store}`] ?? { net: 0, tc: 0, guest: 0 };
+    const d = [r.net - b.net, r.tc - b.tc, r.guest - b.guest];
+    if (d.some((x) => Math.abs(x) > 0.5)) adj.push([r.month, r.store, ...d.map((x) => Math.round(x))]);
+  }
+  for (const k of Object.keys(bill)) {
+    const [m, s] = k.split('|');
+    if (!store_month.some((r) => r.month === m && r.store === s))
+      adj.push([m, s, -Math.round(bill[k].net), -bill[k].tc, -bill[k].guest]);
+  }
+  // Ngày có dữ liệu (nguồn M1) — mặt nạ bit ngày-trong-tháng, để cộng hợp nhiều cửa hàng
+  const mask = {};
+  for (const r of daily) {
+    if (!(r.net > 0)) continue;
+    const m = r.date.slice(0, 7), d = Number(r.date.slice(8, 10));
+    const k = `${m}|${r.store}`;
+    mask[k] = (mask[k] ?? 0) | (1 << (d - 1));
+  }
+  const svcKnown = new Set((C.service ?? []).filter((s) => s.code !== C.service_default).map((s) => s.code));
+  const svcBad = ch.filter((r) => !svcKnown.has(r.service));
+  qaAdd(18, 'M3: mỗi HĐ đúng 1 kênh phục vụ · mọi PTTT thuộc nhóm',
+    !svcBad.length && !unmapped.size,
+    [svcBad.length ? `${sum(svcBad, (r) => r.tc)} HĐ chưa phân loại kênh (${[...new Set(svcBad.map((r) => r.chan_raw))].join(', ')})` : '',
+     unmapped.size ? `PTTT chưa map nhóm: ${[...unmapped].slice(0, 5).join(' · ')}` : '',
+     adj.length ? `${adj.length} ô tháng×CH bảng kê ≠ DT ngày (dòng đối soát)` : ''].filter(Boolean).join(' · ')
+      || `${sum(ch, (r) => r.tc).toLocaleString('vi-VN')} HĐ · ${pay.length} dòng PTTT đã map`);
+
+  return {
+    cfg: {
+      net_label: C.net_label, daypart: C.daypart, service: C.service, source: C.source,
+      pay_groups: C.pay_groups, cash_group: C.cash_group, fees: C.fees, dwell: C.dwell,
+      guest_party_min: CONTRACT.$guest_segment?.party_min_guests ?? 10,
+    },
+    channel: ch.map((r) => [r.month, r.store, r.seg, r.service, r.source, r.chan_raw, n0(r.net), n0(r.tc), n0(r.guest), n0(r.commission)]),
+    daypart: T(tables, 'm3_daypart').map((r) => [r.month, r.store, r.seg, r.daypart, n0(r.net), n0(r.tc), n0(r.guest)]),
+    heat: T(tables, 'm3_heat').map((r) => [r.month, r.store, r.seg, n0(r.dow), n0(r.hour_in), n0(r.net), n0(r.tc)]),
+    dwell: T(tables, 'm3_dwell').map((r) => [r.month, r.store, r.seg, n0(r.n), n0(r.sum_min), n0(r.n_over), n0(r.n_invalid), String(r.hist ?? '')]),
+    zone: T(tables, 'm3_zone').map((r) => [r.month, r.store, r.service, String(r.zone ?? '').trim(), n0(r.net), n0(r.tc)]),
+    staff: T(tables, 'm3_staff').map((r) => {
+      const nm = String(r.staff ?? '').trim();
+      return [r.month, r.store, alias.get(`${r.store}|${nm}`) ?? nm, n0(r.net), n0(r.tc), n0(r.guest)];
+    }),
+    cap: T(tables, 'm3_cap').map((r) => [r.month, r.store, n0(r.tables), n0(r.days)]),
+    pay,
+    adj,
+    days: Object.entries(mask).map(([k, v]) => [...k.split('|'), v]),
+    unmapped_pay: [...unmapped],
+  };
+}
+
 function buildHub(tables, over, scan) {
   const stores = {};
   for (const r of T(tables, 'dim_store')) {
@@ -623,6 +715,9 @@ function buildHub(tables, over, scan) {
       payment: T(tables, 'payment').map((r) => ({
         month: r.month ?? null, store: r.store ?? null, pttt: r.pttt, net: n0(r.net), tc: n0(r.tc),
       })),
+      // M3 bản Tài chính (27/11/2026) — gói cấp hoá đơn tháng × cửa hàng, xem buildM3()
+      m3: buildM3(tables, store_month, daily,
+        (no, name, ok, detail) => qa.push({ no, name, ok: !!ok, detail })),
     },
     channel: T(tables, 'channel').map((r) => ({
       month: r.month, store: r.store ?? null, channel: r.channel, net: n0(r.net), tc: n0(r.tc),
@@ -712,6 +807,8 @@ function buildHub(tables, over, scan) {
     })).sort((a, b) => b.net - a.net),
     dwell,
     dwell_store,
+    // Cấp lọc tối đa từng module (data_contract.json → $filter_level) — thanh lọc chung đọc để báo cấp lọc.
+    filter_level: CONTRACT.$filter_level?.modules ?? {},
     identify,
     repeat,
     repeat_stat,

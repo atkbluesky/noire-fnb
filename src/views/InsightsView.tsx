@@ -38,7 +38,7 @@ export const InsightsView: React.FC = () => {
   /* ── Engine phân tích (src/utils/analytics.ts) ────────────────────── */
   const scopeStores = useMemo(
     () => Object.keys(HUB_DATA.stores).filter(inScope),
-    [filters.scope, filters.brand],
+    [filters.scope, filters.brand, filters.stores],
   );
 
   // ❶ Bóc tách nguyên nhân: doanh thu đổi vì LƯỢNG khách hay vì CHI TIÊU đầu khách?
@@ -47,7 +47,7 @@ export const InsightsView: React.FC = () => {
       .filter(r => r.month === m && inScope(r.store))
       .reduce((a, r) => ({ net: a.net + r.net, guest: a.guest + r.guest }), { net: 0, guest: 0 });
     return decompose(at(prevFull), at(lastFull));
-  }, [prevFull, lastFull, filters.scope, filters.brand]);
+  }, [prevFull, lastFull, filters.scope, filters.brand, filters.stores]);
 
   // ❷ Bất thường ±1,5σ trên xu hướng RIÊNG của từng cửa hàng
   const anomalies = useMemo(
@@ -58,13 +58,13 @@ export const InsightsView: React.FC = () => {
   // ❸ Same-store: tách phần tăng trưởng thật khỏi phần do cửa hàng mới mở
   const ss = useMemo(
     () => sameStore(prevFull, lastFull, inScope),
-    [prevFull, lastFull, filters.scope, filters.brand],
+    [prevFull, lastFull, filters.scope, filters.brand, filters.stores],
   );
 
   // ❹ Cửa hàng nào kéo con số chung đi
   const contribs = useMemo(
     () => storeContributions(prevFull, lastFull, inScope),
-    [prevFull, lastFull, filters.scope, filters.brand],
+    [prevFull, lastFull, filters.scope, filters.brand, filters.stores],
   );
 
   const cmpLabel = `${formatMonthLabel(lastFull)} vs ${formatMonthLabel(prevFull)}`;
@@ -108,7 +108,7 @@ export const InsightsView: React.FC = () => {
     });
     return out.sort((a, b) => b.date.localeCompare(a.date));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [daily, fullMs, filters.scope, filters.brand]);
+  }, [daily, fullMs, filters.scope, filters.brand, filters.stores]);
   const outlierInDecomp = guestOutliers.filter(o => o.month === lastFull || o.month === prevFull);
   const excessOf = (m: string) => outlierInDecomp.filter(o => o.month === m).reduce((a, o) => a + o.excess, 0);
   const dayLabel = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;

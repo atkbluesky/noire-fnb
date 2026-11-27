@@ -1210,6 +1210,142 @@ def _hour(v):
     return int(m.group(1)) if m else None
 
 
+# ── M3 · luật cấp hoá đơn — đọc từ data_contract.json → $m3 (KHÔNG khai lại ở đây) ──
+# Thêm 27/11/2026 cho brief M3 bản Tài chính. Chỉ sinh các sheet m3_*; các sheet cũ
+# (channel · daypart · heat · payment) giữ nguyên hành vi để không cổng nào khác đổi số.
+_M3 = CONTRACT.get("$m3", {})
+_M3_DP = _M3.get("daypart", [])
+_M3_SVC = [(re.compile(r["raw_re"]), bool(r.get("delivery")),
+            re.compile(r["zone_re"]) if r.get("zone_re") else None, r["service"])
+           for r in _M3.get("service_rules", [])]
+_M3_SRC = _M3.get("source_rules", [])
+_M3_PSEUDO = re.compile(_M3.get("pseudo_table_re", r"^$"))
+_M3_DWELL_MAX = (_M3.get("dwell") or {}).get("max_min", 240)
+_M3_DWELL_SVC = set((_M3.get("dwell") or {}).get("service", ["TAI_CHO"]))
+
+
+def m3_daypart(hour):
+    """Giờ vào → mã khung giờ $m3.daypart. Khung có from > to quấn qua nửa đêm."""
+    if hour is None:
+        return "NA"
+    for d in _M3_DP:
+        a, b = d["from"], d["to"]
+        if (a <= hour <= b) if a <= b else (hour >= a or hour <= b):
+            return d["code"]
+    return "NA"
+
+
+def m3_service(raw, zone, guest, commission):
+    """Nhãn Nguồn của POS → kênh phục vụ (mỗi HĐ đúng MỘT kênh)."""
+    s, z = norm(raw), norm(zone)
+    delivery = (commission or 0) > 0 or not guest
+    for rx, need_deliv, zrx, svc in _M3_SVC:
+        if not rx.search(s):
+            continue
+        if need_deliv and not delivery:
+            continue
+        if zrx and not zrx.search(z):
+            continue
+        return svc
+    return _M3.get("service_default", "KHAC")
+
+
+def m3_source(raw, partner, basis):
+    """Nguồn khách (nhãn phụ) — cùng luật đối tác với M7 · M9 (partner_of_bill)."""
+    s = norm(raw)
+    for r in _M3_SRC:
+        if r.get("raw_re") and re.search(r["raw_re"], s):
+            return r["source"]
+        if r.get("partner") and partner == r["partner"]:
+            return r["source"]
+        if r.get("partner_basis") and partner and basis == r["partner_basis"]:
+            return r["source"]
+    return _M3.get("source_default", "WALK_IN")
+
+
+def _minute(v):
+    m = re.match(r"^(\d{1,2}):(\d{2})", str(v or "").strip())
+    return int(m.group(1)) * 60 + int(m.group(2)) if m else None
+
+
+def m3_sheets(month, bills):
+    """Bảng kê đã làm sạch → 7 sheet m3_* (tháng × cửa hàng). Cùng MỘT danh sách hoá
+    đơn với channel/payment nên Σ mọi khối luôn bằng nhau tới từng đồng."""
+    for b in bills:
+        code, basis = partner_of_bill(b["camp"], b["channel"], b["pttt"], b["guest"], b["commission"])
+        b["seg"] = "party" if is_party_bill(b["guest"]) else "solo"
+        b["service"] = m3_service(b["channel"], b["zone"], b["guest"], b["commission"])
+        b["source"] = m3_source(b["channel"], code, basis)
+        b["dp"] = m3_daypart(b["hour"])
+    r0 = lambda r, ks: {k: round(r[k]) for k in ks}
+    out = {}
+    out["m3_channel"] = [
+        {"month": month, "store": r["store"], "seg": r["seg"], "service": r["service"],
+         "source": r["source"], "chan_raw": r["channel"], **r0(r, ("net", "tc", "guest", "commission"))}
+        for r in sorted(agg(bills, ["store", "seg", "service", "source", "channel"],
+                            sums=["net", "tc", "guest", "commission"]),
+                        key=lambda x: (x["store"], x["service"], x["source"], x["channel"], x["seg"]))]
+    order = {d["code"]: i for i, d in enumerate(_M3_DP)}
+    out["m3_daypart"] = [
+        {"month": month, "store": r["store"], "seg": r["seg"], "daypart": r["dp"],
+         **r0(r, ("net", "tc", "guest"))}
+        for r in sorted(agg(bills, ["store", "seg", "dp"], sums=["net", "tc", "guest"]),
+                        key=lambda x: (x["store"], x["seg"], order.get(x["dp"], 99)))]
+    hb = []
+    for b in bills:
+        if b["hour"] is None or not b["date"]:
+            continue
+        y, mo_, dd = (int(x) for x in b["date"].split("-"))
+        hb.append({"store": b["store"], "seg": b["seg"], "dow": _date(y, mo_, dd).weekday(),
+                   "hour_in": b["hour"], "net": b["net"], "tc": 1})
+    out["m3_heat"] = [
+        {"month": month, "store": r["store"], "seg": r["seg"], "dow": r["dow"], "hour_in": r["hour_in"],
+         **r0(r, ("net", "tc"))}
+        for r in sorted(agg(hb, ["store", "seg", "dow", "hour_in"], sums=["net", "tc"]),
+                        key=lambda x: (x["store"], x["seg"], x["dow"], x["hour_in"]))]
+    # thời gian ngồi — chỉ kênh phục vụ ngồi bàn
+    dw = defaultdict(lambda: {"n": 0, "sum_min": 0, "n_over": 0, "n_invalid": 0, "hist": defaultdict(int)})
+    for b in bills:
+        if b["service"] not in _M3_DWELL_SVC:
+            continue
+        o = dw[(b["store"], b["seg"])]
+        a, z = b["min_in"], b["min_out"]
+        if a is None or z is None:
+            o["n_invalid"] += 1
+            continue
+        d = z - a if z >= a else z + 1440 - a       # qua nửa đêm
+        if d > _M3_DWELL_MAX:
+            o["n_over"] += 1
+            continue
+        o["n"] += 1
+        o["sum_min"] += d
+        o["hist"][d] += 1
+    out["m3_dwell"] = [
+        {"month": month, "store": st, "seg": sg, "n": o["n"], "sum_min": o["sum_min"],
+         "n_over": o["n_over"], "n_invalid": o["n_invalid"],
+         "hist": ",".join("%d:%d" % (k, v) for k, v in sorted(o["hist"].items()))}
+        for (st, sg), o in sorted(dw.items())]
+    out["m3_zone"] = [
+        {"month": month, "store": r["store"], "service": r["service"], "zone": r["zone"] or "(không ghi)",
+         **r0(r, ("net", "tc"))}
+        for r in sorted(agg(bills, ["store", "service", "zone"], sums=["net", "tc"]),
+                        key=lambda x: (x["store"], x["service"], -x["net"]))]
+    out["m3_staff"] = [
+        {"month": month, "store": r["store"], "staff": r["staff"] or "(không ghi)",
+         **r0(r, ("net", "tc", "guest"))}
+        for r in sorted(agg(bills, ["store", "staff"], sums=["net", "tc", "guest"]),
+                        key=lambda x: (x["store"], -x["net"]))]
+    tables, days = defaultdict(set), defaultdict(set)
+    for b in bills:
+        days[b["store"]].add(b["date"])
+        t = b["table"]
+        if b["service"] == "TAI_CHO" and t and not _M3_PSEUDO.search(norm(t)):
+            tables[b["store"]].add(norm(t))
+    out["m3_cap"] = [{"month": month, "store": st, "tables": len(tables.get(st, ())), "days": len(days[st])}
+                     for st in sorted(days)]
+    return out
+
+
 def _clean(v):
     # BẪY 3: ô "rỗng" của iPOS là ký tự vô hình U+200B, không phải chuỗi rỗng.
     return str(v).replace("\u200b", "").replace("\ufeff", "").strip() if v is not None else ""
@@ -1332,6 +1468,12 @@ def read_pos(month, built=None):
             # hoa hồng nền tảng ghi ngay trên hoá đơn (GrabFood giao hàng).
             "pttt": ["PTTT", "Phương thức thanh toán"],
             "commission": ["Hoa hồng"],
+            # M3 (thêm 27/11/2026): khu vực · bàn · giờ ra · tài khoản thu ngân theo THÁNG,
+            # thay cho bảng luỹ kế toàn kỳ của 02_snapshot (không lọc được theo kỳ).
+            "zone": ["Khu vực"],
+            "table": ["Bàn"],
+            "hour_out": ["Giờ ra"],
+            "staff": ["Nhân viên"],
         }
         rows, sheets = read_pos_sheets(bill_f, want)
         bills, seen, unknown = [], set(), set()
@@ -1386,6 +1528,11 @@ def read_pos(month, built=None):
                 "voucher": to_num(r.get("disc_gg"), 0) or 0,
                 "pttt": _clean(r.get("pttt")),
                 "commission": to_num(r.get("commission"), 0) or 0,
+                "zone": re.sub(r"\s+", " ", _clean(r.get("zone"))),
+                "table": re.sub(r"\s+", " ", _clean(r.get("table"))),
+                "staff": re.sub(r"\s+", " ", _clean(r.get("staff"))),
+                "min_in": _minute(_clean(r.get("hour"))),
+                "min_out": _minute(_clean(r.get("hour_out"))),
             })
         if unknown:
             warn("bảng kê %s: cửa hàng chưa khai — %s" % (month, ", ".join(sorted(unknown))))
@@ -1422,6 +1569,7 @@ def read_pos(month, built=None):
                  "net": round(r["net"]), "tc": round(r["tc"])}
                 for r in sorted(agg(bills, ["store", "pttt"], sums=["net", "tc"]),
                                 key=lambda x: (x["store"], -x["net"]))]
+            out.update(m3_sheets(month, bills))
             out["identify"] = [{"month": month, "bills": len(bills),
                                 "id_bills": sum(1 for b in bills if b["phone"])}]
             out["_bills_n"] = len(bills)
@@ -1714,7 +1862,8 @@ PART_SOURCES = {k: srcs for k, _, _, srcs in BUILDERS}
 PART_SHEETS = {
     "tracking": ["store_month", "daily", "coverage", "dim_target"],
     "pos": ["channel", "daypart", "heat", "payment", "product_month", "identify", "nature",
-            "fact_promo_day", "fact_lto_line", "fact_partner", "daily_party", "recon"],
+            "fact_promo_day", "fact_lto_line", "fact_partner", "daily_party", "recon",
+            "m3_channel", "m3_daypart", "m3_heat", "m3_dwell", "m3_zone", "m3_staff", "m3_cap"],
     "meta": ["ads_month", "ads_brand", "ads_objective", "ads_campaign_detail"],
     "google": ["ads_google", "gads_channel", "gads_kw"],
     "social": ["social_month"],

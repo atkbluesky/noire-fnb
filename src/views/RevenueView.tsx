@@ -235,7 +235,7 @@ export const RevenueView: React.FC = () => {
           : `${period.label}${partial ? ' ⚠' : ''}`;
         return { ...period, partial, label };
       });
-  }, [filters.from, filters.to, filters.scope, filters.brand, trendGranularity]);
+  }, [filters.from, filters.to, filters.scope, filters.brand, filters.stores, trendGranularity]);
 
   const trendSegments = useMemo(() => {
     if (trendBreakdown === 'segment') {
@@ -264,7 +264,7 @@ export const RevenueView: React.FC = () => {
 
     return [...new Set(stores.map(store => HUB_DATA.stores[store]?.brand || 'OTHER'))]
       .map(brand => ({ id: brand, label: brand, color: BRAND_COLORS[brand] || BRAND_COLORS.OTHER }));
-  }, [filters.scope, filters.brand, trendBreakdown]);
+  }, [filters.scope, filters.brand, filters.stores, trendBreakdown]);
 
   /** Toàn phạm vi của một kỳ, theo phân khúc khách (mặc định: phân khúc đang lọc). */
   const periodAggregate = (period: TrendPeriod | undefined, segment: GuestSegment = activeSegment) =>
