@@ -287,76 +287,76 @@ export const RevenueView: React.FC = () => {
 
   const trendSeries = segmentRatioMode
     ? [
-        {
-          name: `${SEGMENT_LABEL.solo} (${SEGMENT_HINT.solo})`,
-          type: 'bar' as const,
-          barMaxWidth: 46,
-          itemStyle: { color: SEGMENT_COLORS.solo },
-          data: trendPeriods.map(period => {
-            const agg = periodAggregate(period, 'solo');
-            return { value: metricValue(trendMetric, agg), bills: agg.tc, periodLabel: period.label };
-          }),
-        },
-        {
-          name: `Tổng (${SEGMENT_HINT.all})`,
-          type: 'line' as const,
-          symbol: 'circle',
-          symbolSize: 5,
-          lineStyle: { color: '#E8E4DA', width: 1.5, type: 'dashed' as const },
-          itemStyle: { color: '#E8E4DA' },
-          data: trendPeriods.map(period => {
-            const agg = periodAggregate(period, 'all');
-            return { value: metricValue(trendMetric, agg), bills: agg.tc, periodLabel: period.label };
-          }),
-        },
-        {
-          name: `${SEGMENT_LABEL.party} (${SEGMENT_HINT.party}) · trục phải`,
-          type: 'line' as const,
-          yAxisIndex: 1,
-          symbolSize: 7,
-          lineStyle: { color: SEGMENT_COLORS.party, width: 2 },
-          itemStyle: { color: SEGMENT_COLORS.party },
-          data: trendPeriods.map(period => {
-            const agg = periodAggregate(period, 'party');
-            const thin = thinSample('party', agg);
-            return {
-              value: agg.tc > 0 ? metricValue(trendMetric, agg) : null,
-              bills: agg.tc,
-              thin,
-              periodLabel: period.label,
-              symbol: thin ? 'emptyCircle' : 'circle',
-              itemStyle: thin ? { opacity: 0.45 } : undefined,
-            };
-          }),
-        },
-      ]
-    : trendSegments.map(segment => ({
-        name: segment.label,
+      {
+        name: `${SEGMENT_LABEL.solo} (${SEGMENT_HINT.solo})`,
         type: 'bar' as const,
-        stack: 'driver-total',
         barMaxWidth: 46,
-        emphasis: { focus: 'series' as const },
-        itemStyle: { color: segment.color },
+        itemStyle: { color: SEGMENT_COLORS.solo },
         data: trendPeriods.map(period => {
-          const segmentData = unitAggregate(period, segment.id);
-          const scope = periodAggregate(period);
-          const actual = metricValue(trendMetric, segmentData);
-          const value = trendMetric === 'tc'
-            ? segmentData.tc
-            : trendMetric === 'ta'
-              ? (scope.guest > 0 ? segmentData.net / scope.guest : 0)
-              : (scope.tc > 0 ? segmentData.net / scope.tc : 0);
-
+          const agg = periodAggregate(period, 'solo');
+          return { value: metricValue(trendMetric, agg), bills: agg.tc, periodLabel: period.label };
+        }),
+      },
+      {
+        name: `Tổng (${SEGMENT_HINT.all})`,
+        type: 'line' as const,
+        symbol: 'circle',
+        symbolSize: 5,
+        lineStyle: { color: '#E8E4DA', width: 1.5, type: 'dashed' as const },
+        itemStyle: { color: '#E8E4DA' },
+        data: trendPeriods.map(period => {
+          const agg = periodAggregate(period, 'all');
+          return { value: metricValue(trendMetric, agg), bills: agg.tc, periodLabel: period.label };
+        }),
+      },
+      {
+        name: `${SEGMENT_LABEL.party} (${SEGMENT_HINT.party}) · trục phải`,
+        type: 'line' as const,
+        yAxisIndex: 1,
+        symbolSize: 7,
+        lineStyle: { color: SEGMENT_COLORS.party, width: 2 },
+        itemStyle: { color: SEGMENT_COLORS.party },
+        data: trendPeriods.map(period => {
+          const agg = periodAggregate(period, 'party');
+          const thin = thinSample('party', agg);
           return {
-            value,
-            actual,
-            bills: segmentData.tc,
-            thin: thinSample(segmentMode ? segment.id as GuestSegment : activeSegment, segmentData),
-            total: metricValue(trendMetric, scope),
+            value: agg.tc > 0 ? metricValue(trendMetric, agg) : null,
+            bills: agg.tc,
+            thin,
             periodLabel: period.label,
+            symbol: thin ? 'emptyCircle' : 'circle',
+            itemStyle: thin ? { opacity: 0.45 } : undefined,
           };
         }),
-      }));
+      },
+    ]
+    : trendSegments.map(segment => ({
+      name: segment.label,
+      type: 'bar' as const,
+      stack: 'driver-total',
+      barMaxWidth: 46,
+      emphasis: { focus: 'series' as const },
+      itemStyle: { color: segment.color },
+      data: trendPeriods.map(period => {
+        const segmentData = unitAggregate(period, segment.id);
+        const scope = periodAggregate(period);
+        const actual = metricValue(trendMetric, segmentData);
+        const value = trendMetric === 'tc'
+          ? segmentData.tc
+          : trendMetric === 'ta'
+            ? (scope.guest > 0 ? segmentData.net / scope.guest : 0)
+            : (scope.tc > 0 ? segmentData.net / scope.tc : 0);
+
+        return {
+          value,
+          actual,
+          bills: segmentData.tc,
+          thin: thinSample(segmentMode ? segment.id as GuestSegment : activeSegment, segmentData),
+          total: metricValue(trendMetric, scope),
+          periodLabel: period.label,
+        };
+      }),
+    }));
 
   const tooltipRow = (left: string, right: string) =>
     `<div class="flex items-center justify-between gap-4 py-0.5"><span>${left}</span><span class="font-mono">${right}</span></div>`;
@@ -452,16 +452,16 @@ export const RevenueView: React.FC = () => {
       },
       ...(segmentRatioMode
         ? [{
-            type: 'value' as const,
-            name: SEGMENT_LABEL.party,
-            nameTextStyle: { color: SEGMENT_COLORS.party, fontSize: 10 },
-            axisLabel: {
-              formatter: (value: number) => formatVND(value, 0),
-              color: SEGMENT_COLORS.party,
-              fontSize: 10,
-            },
-            splitLine: { show: false },
-          }]
+          type: 'value' as const,
+          name: SEGMENT_LABEL.party,
+          nameTextStyle: { color: SEGMENT_COLORS.party, fontSize: 10 },
+          axisLabel: {
+            formatter: (value: number) => formatVND(value, 0),
+            color: SEGMENT_COLORS.party,
+            fontSize: 10,
+          },
+          splitLine: { show: false },
+        }]
         : []),
     ],
     series: trendSeries as EChartsOption['series'],
@@ -502,16 +502,16 @@ export const RevenueView: React.FC = () => {
 
   const segmentChanges = previousTrendPeriod
     ? trendSegments
-        .map(segment => {
-          const current = unitAggregate(currentTrendPeriod, segment.id);
-          const previous = unitAggregate(previousTrendPeriod, segment.id);
-          const seg = segmentMode ? segment.id as GuestSegment : activeSegment;
-          const comparable = hasDenominator(current) && hasDenominator(previous)
-            && !thinSample(seg, current) && !thinSample(seg, previous);
-          const delta = comparableValue(currentTrendPeriod, current) - comparableValue(previousTrendPeriod, previous);
-          return { ...segment, delta, comparable };
-        })
-        .filter(segment => segment.comparable)
+      .map(segment => {
+        const current = unitAggregate(currentTrendPeriod, segment.id);
+        const previous = unitAggregate(previousTrendPeriod, segment.id);
+        const seg = segmentMode ? segment.id as GuestSegment : activeSegment;
+        const comparable = hasDenominator(current) && hasDenominator(previous)
+          && !thinSample(seg, current) && !thinSample(seg, previous);
+        const delta = comparableValue(currentTrendPeriod, current) - comparableValue(previousTrendPeriod, previous);
+        return { ...segment, delta, comparable };
+      })
+      .filter(segment => segment.comparable)
     : [];
   const alignedSegmentChanges = trendDelta == null || trendDelta === 0
     ? segmentChanges
@@ -544,16 +544,16 @@ export const RevenueView: React.FC = () => {
     : mixGap == null
       ? 'Cần ít nhất 2 kỳ để tách tác động của tiệc khỏi khách lẻ.'
       : `${metricShortLabel[trendMetric]} tổng ${signedPercent(mixAll.delta)}, khách lẻ ${signedPercent(mixSolo.delta)} → tiệc và cơ cấu lẻ/tiệc góp ${mixGap >= 0 ? '+' : '-'}${Math.abs(mixGap * 100).toFixed(1)} điểm %. `
-        + (partyDriven
-          ? 'Biến động chủ yếu do tiệc — đừng đọc thành khách lẻ chi tiêu khác đi.'
-          : 'Biến động chủ yếu đến từ khách lẻ.');
+      + (partyDriven
+        ? 'Biến động chủ yếu do tiệc — đừng đọc thành khách lẻ chi tiêu khác đi.'
+        : 'Biến động chủ yếu đến từ khách lẻ.');
 
   // Ở phân rã Lẻ · Tiệc, so chênh lệch tuyệt đối giữa hai phân khúc là sai thang đo
   // (AOV tiệc gấp ~12 lần lẻ) → điểm biến động lấy theo phép tách tổng = lẻ + tiệc ở trên.
   const driverName = segmentMode
     ? SEGMENT_LABEL.solo.toLowerCase()
     : driverSegment?.label
-      || (trendBreakdown === 'brand' ? 'brand đang chọn' : 'cửa hàng đang chọn');
+    || (trendBreakdown === 'brand' ? 'brand đang chọn' : 'cửa hàng đang chọn');
   const driverLine = segmentMode
     ? `${SEGMENT_LABEL.solo} ${signedPercent(mixSolo.delta)} · ${SEGMENT_LABEL.party} ${mixParty.thin ? 'mẫu nhỏ' : signedPercent(mixParty.delta)}`
     : driverSegment
@@ -565,25 +565,25 @@ export const RevenueView: React.FC = () => {
       : 'Cần ít nhất 2 kỳ trong phạm vi lọc để xác định xu hướng và điểm cần hành động.'
     : segmentMode && partyDriven
       ? `${metricShortLabel[trendMetric]} tổng lệch chủ yếu vì tiệc (${mixParty.thin ? 'mẫu nhỏ' : signedPercent(mixParty.delta)}) — theo dõi pipeline booking và set menu tiệc ở M10; khách lẻ thực tế ${signedPercent(mixSolo.delta)}.`
-    : activeSegment === 'party'
-      ? trendMetric === 'tc'
-        ? trendDelta < 0
-          ? `Số tiệc giảm — kiểm tra pipeline booking (M10) và lead chưa chốt tại ${driverName}.`
-          : `Số tiệc tăng — kiểm tra năng lực phục vụ đoàn và lịch sảnh tại ${driverName}.`
-        : trendDelta < 0
-          ? `Giá trị mỗi tiệc giảm — rà soát set menu tiệc, mức cọc và chiết khấu đoàn tại ${driverName}.`
-          : `Giá trị tiệc tăng — chuẩn hoá gói menu tiệc đang bán tốt tại ${driverName}.`
-      : trendMetric === 'tc'
-        ? trendDelta < 0
-          ? `Kiểm tra traffic, kênh bán và lịch booking tại ${driverName}; ưu tiên phục hồi số hoá đơn.`
-          : `Giữ nhịp chuyển đổi và kiểm tra công suất ca cao điểm tại ${driverName}.`
-        : trendMetric === 'ta'
+      : activeSegment === 'party'
+        ? trendMetric === 'tc'
           ? trendDelta < 0
-            ? `Rà soát menu mix, upsell theo khách và mức chiết khấu tại ${driverName}.`
-            : `Nhân rộng menu mix và cách upsell đang nâng chi tiêu mỗi khách tại ${driverName}.`
+            ? `Số tiệc giảm — kiểm tra pipeline booking (M10) và lead chưa chốt tại ${driverName}.`
+            : `Số tiệc tăng — kiểm tra năng lực phục vụ đoàn và lịch sảnh tại ${driverName}.`
           : trendDelta < 0
-            ? `Kiểm tra số món mỗi hoá đơn, add-on và ưu đãi làm loãng giá trị giỏ tại ${driverName}.`
-            : `Nhân rộng upsell và add-on đang nâng giá trị hoá đơn tại ${driverName}, đồng thời kiểm tra biên lợi nhuận.`;
+            ? `Giá trị mỗi tiệc giảm — rà soát set menu tiệc, mức cọc và chiết khấu đoàn tại ${driverName}.`
+            : `Giá trị tiệc tăng — chuẩn hoá gói menu tiệc đang bán tốt tại ${driverName}.`
+        : trendMetric === 'tc'
+          ? trendDelta < 0
+            ? `Kiểm tra traffic, kênh bán và lịch booking tại ${driverName}; ưu tiên phục hồi số hoá đơn.`
+            : `Giữ nhịp chuyển đổi và kiểm tra công suất ca cao điểm tại ${driverName}.`
+          : trendMetric === 'ta'
+            ? trendDelta < 0
+              ? `Rà soát menu mix, upsell theo khách và mức chiết khấu tại ${driverName}.`
+              : `Nhân rộng menu mix và cách upsell đang nâng chi tiêu mỗi khách tại ${driverName}.`
+            : trendDelta < 0
+              ? `Kiểm tra số món mỗi hoá đơn, add-on và ưu đãi làm loãng giá trị giỏ tại ${driverName}.`
+              : `Nhân rộng upsell và add-on đang nâng giá trị hoá đơn tại ${driverName}, đồng thời kiểm tra biên lợi nhuận.`;
 
 
   // Calculate Cumulative Metrics
@@ -604,8 +604,8 @@ export const RevenueView: React.FC = () => {
   const cumCmp: { cur: CmpBase; prev: CmpBase; label: string } | null = prevPeriodAgg
     ? { cur: { net: totalNet, guest: totalGuest, tc: totalTC, dcov: totalDaysCovered }, prev: prevPeriodAgg, label: `vs ${prevPeriodLabel}` }
     : prevMonthOfLast && aggByMonth[lastMonth] && aggByMonth[prevMonthOfLast]
-    ? { cur: aggByMonth[lastMonth], prev: aggByMonth[prevMonthOfLast], label: `${formatMonthLabel(lastMonth)} vs ${formatMonthLabel(prevMonthOfLast)}` }
-    : null;
+      ? { cur: aggByMonth[lastMonth], prev: aggByMonth[prevMonthOfLast], label: `${formatMonthLabel(lastMonth)} vs ${formatMonthLabel(prevMonthOfLast)}` }
+      : null;
   const cumPair = (f: (a: CmpBase) => number | null) =>
     cumCmp ? { curRawValue: f(cumCmp.cur), prevValue: f(cumCmp.prev), deltaLabel: cumCmp.label } : {};
 
@@ -948,11 +948,10 @@ export const RevenueView: React.FC = () => {
                   type="button"
                   aria-pressed={trendMetric === metric}
                   onClick={() => setTrendMetric(metric)}
-                  className={`rounded-md px-3 py-1.5 text-[11px] font-bold transition-colors ${
-                    trendMetric === metric
+                  className={`rounded-md px-3 py-1.5 text-[11px] font-bold transition-colors ${trendMetric === metric
                       ? 'bg-brand-gold text-[#141417] shadow-sm'
                       : 'text-brand-muted hover:bg-brand-cardHover hover:text-brand-text'
-                  }`}
+                    }`}
                 >
                   {metricShortLabel[metric]}
                 </button>
@@ -972,11 +971,10 @@ export const RevenueView: React.FC = () => {
                   aria-pressed={activeSegment === segment}
                   onClick={() => setTrendSegment(segment)}
                   title={SEGMENT_HINT[segment]}
-                  className={`rounded-md px-3 py-1.5 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed ${
-                    activeSegment === segment
+                  className={`rounded-md px-3 py-1.5 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed ${activeSegment === segment
                       ? 'bg-brand-cardHover text-brand-goldLight'
                       : 'text-brand-muted hover:text-brand-text'
-                  }`}
+                    }`}
                 >
                   {segment === 'all' ? 'Tất cả' : segment === 'solo' ? `Lẻ <${PARTY_MIN}` : `Tiệc ≥${PARTY_MIN}`}
                 </button>
@@ -997,11 +995,10 @@ export const RevenueView: React.FC = () => {
                   type="button"
                   aria-pressed={trendGranularity === value}
                   onClick={() => setTrendGranularity(value)}
-                  className={`rounded-md px-3 py-1.5 text-[11px] font-semibold transition-colors ${
-                    trendGranularity === value
+                  className={`rounded-md px-3 py-1.5 text-[11px] font-semibold transition-colors ${trendGranularity === value
                       ? 'bg-brand-cardHover text-brand-goldLight'
                       : 'text-brand-muted hover:text-brand-text'
-                  }`}
+                    }`}
                 >
                   {label}
                 </button>
@@ -1020,11 +1017,10 @@ export const RevenueView: React.FC = () => {
                   type="button"
                   aria-pressed={trendBreakdown === value}
                   onClick={() => setTrendBreakdown(value)}
-                  className={`rounded-md px-3 py-1.5 text-[11px] font-semibold transition-colors ${
-                    trendBreakdown === value
+                  className={`rounded-md px-3 py-1.5 text-[11px] font-semibold transition-colors ${trendBreakdown === value
                       ? 'bg-brand-cardHover text-brand-goldLight'
                       : 'text-brand-muted hover:text-brand-text'
-                  }`}
+                    }`}
                 >
                   {label}
                 </button>
@@ -1035,7 +1031,7 @@ export const RevenueView: React.FC = () => {
 
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
           <span className="font-semibold text-brand-text">
-            {metricLabel[trendMetric]} · {SEGMENT_LABEL[activeSegment]} theo {trendGranularity === 'week' ? 'tuần ISO' : trendGranularity === 'month' ? 'tháng' : 'năm'}
+            {metricLabel[trendMetric]}
           </span>
           <span className="text-brand-muted">
             {segmentRatioMode
@@ -1125,7 +1121,7 @@ export const RevenueView: React.FC = () => {
         </div>
 
         <p className="mt-3 text-[10px] leading-relaxed text-brand-faint">
-          Khách tiệc = hoá đơn có từ {PARTY_MIN} khách trở lên; khách lẻ = phần còn lại (kể cả đơn giao hàng 0 khách) — luật ở data_contract.json → $guest_segment. Lẻ + tiệc luôn cộng đúng bằng tổng.
+          Khách tiệc = hoá đơn có từ {PARTY_MIN} khách trở lên; khách lẻ = phần còn lại (kể cả đơn giao hàng 0 khách).
           {trendMetric !== 'tc' && ' TA và AOV là tỷ lệ nên không cộng trực tiếp giữa các đơn vị: phân rã brand/cửa hàng chồng phần đóng góp doanh thu trên mẫu số chung của kỳ; phân rã Lẻ · Tiệc vẽ tỷ lệ thật của từng phân khúc.'}
           {trendMetric !== 'tc' && ` Tỷ lệ tiệc của kỳ dưới ${MIN_PARTY_SAMPLE} HĐ bị đánh dấu mẫu nhỏ và không dùng để tính biến động.`}
         </p>
