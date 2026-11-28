@@ -248,13 +248,20 @@ export const CapacityView: React.FC = () => {
   ];
 
   /* ═════════ biểu đồ ═════════ */
+  const isDark = theme === 'dark';
+  const axisLineColor = isDark ? '#2A2A33' : '#D8D4CA';
+  const axisLineShown = { show: true, lineStyle: { color: axisLineColor } };
+  const gridSplitLine = {
+    show: true,
+    lineStyle: { color: isDark ? '#2C2C36' : '#E2DED5', type: 'dashed' as const },
+  };
   const stackOpt: EChartsOption = {
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' },
       valueFormatter: (v: any) => `${fmtTr(Number(v))} tr đ` },
     legend: { top: 0, textStyle: { fontSize: 10, color: '#9E9B93' } },
     grid: { top: 30, right: 12, bottom: 24, left: 64 },
-    xAxis: { type: 'category', data: cbm.months.map(fmtMonth), axisLabel: { fontSize: 10 } },
-    yAxis: { type: 'value', name: 'tr đ', nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10, formatter: (v: number) => fmtTr(v, 0) } },
+    xAxis: { type: 'category', data: cbm.months.map(fmtMonth), axisLine: axisLineShown, axisLabel: { fontSize: 10 } },
+    yAxis: { type: 'value', name: 'tr đ', nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10, formatter: (v: number) => fmtTr(v, 0) }, splitLine: gridSplitLine },
     series: cbm.lines.filter(l => l.key !== 'ADJ').map((l, i) => ({ name: l.label, type: 'bar', stack: 'net', data: l.by, itemStyle: { color: PAL[i % PAL.length] }, barMaxWidth: 34 })),
   };
   const dpDetail = dpSeg.rows.filter(r => r.kind === 'detail' && r.hours);
@@ -262,8 +269,8 @@ export const CapacityView: React.FC = () => {
     tooltip: { trigger: 'axis', valueFormatter: (v: any) => fmtPct(Number(v)) },
     legend: { top: 0, textStyle: { fontSize: 10, color: '#9E9B93' } },
     grid: { top: 30, right: 12, bottom: 24, left: 48 },
-    xAxis: { type: 'category', data: dpDetail.map(r => r.label), axisLabel: { fontSize: 10 } },
-    yAxis: { type: 'value', axisLabel: { fontSize: 10, formatter: (v: number) => fmtPct(v, 0) } },
+    xAxis: { type: 'category', data: dpDetail.map(r => r.label), axisLine: axisLineShown, axisLabel: { fontSize: 10 } },
+    yAxis: { type: 'value', axisLabel: { fontSize: 10, formatter: (v: number) => fmtPct(v, 0) }, splitLine: gridSplitLine },
     series: [
       { name: '% thời gian mở cửa', type: 'bar', data: dpDetail.map(r => r.pctOpen), itemStyle: { color: '#6E6C65' }, barMaxWidth: 26 },
       { name: '% Net', type: 'bar', data: dpDetail.map(r => r.share), itemStyle: { color: '#C5A059' }, barMaxWidth: 26 },
@@ -272,9 +279,9 @@ export const CapacityView: React.FC = () => {
   const cashRows = single ? cashByMonth : cash.rows.map(r => ({ key: r.store, label: storeName(r.store), pct: r.pct }));
   const cashOpt: EChartsOption = {
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v: any) => fmtPct(Number(v)) },
-    grid: { top: 16, right: 48, bottom: 20, left: 120 },
-    xAxis: { type: 'value', axisLabel: { fontSize: 10, formatter: (v: number) => fmtPct(v, 0) } },
-    yAxis: { type: 'category', inverse: true, data: cashRows.map(r => r.label), axisLabel: { fontSize: 10 } },
+    grid: { top: 20, right: 48, bottom: 22, left: 12, containLabel: true },
+    xAxis: { type: 'value', axisLine: axisLineShown, axisTick: { show: true }, axisLabel: { fontSize: 10, formatter: (v: number) => fmtPct(v, 0) }, splitLine: gridSplitLine },
+    yAxis: { type: 'category', inverse: true, data: cashRows.map(r => r.label), axisLine: axisLineShown, axisLabel: { fontSize: 10 } },
     series: [{
       type: 'bar', barMaxWidth: 16, data: cashRows.map(r => r.pct), itemStyle: { color: '#82846C' },
       label: { show: true, position: 'right', fontSize: 10, formatter: (p: any) => fmtPct(p.value) },
@@ -285,7 +292,6 @@ export const CapacityView: React.FC = () => {
       },
     }],
   };
-  const isDark = theme === 'dark';
   const dwellList = single
     ? dwellByMonth.map(x => ({ key: x.m, label: fmtMonth(x.m), mean: x.d.mean, median: x.d.median, npt: x.npt }))
     : dwell.byStore.map(d => ({ key: d.store, label: storeName(d.store), mean: d.mean, median: d.median, npt: netPerTableDay(B, qSeg, d.store).value }));
@@ -296,8 +302,8 @@ export const CapacityView: React.FC = () => {
       formatter: (p: any) => { const r = dwellList[p[0].dataIndex]; return `<b>${r.label}</b><br/>Trung bình: ${fmtNum(r.mean, 1)} phút<br/>Trung vị: ${fmtNum(r.median, 1)} phút<br/>Net/bàn/ngày: ${fmtTr(r.npt, 2)} tr đ`; } },
     legend: { top: 0, left: 0, itemWidth: 12, itemHeight: 8, textStyle: { fontSize: 11, color: isDark ? '#D6D3CA' : '#3F3D38' } },
     grid: { top: 56, right: 44, bottom: 22, left: 12, containLabel: true },
-    xAxis: { type: 'value', name: 'phút', nameGap: 8, nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10 }, splitLine: { show: true } },
-    yAxis: { type: 'category', inverse: true, data: dwellList.map(r => r.label), axisLabel: { fontSize: 10.5 } },
+    xAxis: { type: 'value', name: 'phút', nameGap: 8, nameTextStyle: { fontSize: 10 }, axisLine: axisLineShown, axisTick: { show: true }, axisLabel: { fontSize: 10 }, splitLine: gridSplitLine },
+    yAxis: { type: 'category', inverse: true, data: dwellList.map(r => r.label), axisLine: axisLineShown, axisLabel: { fontSize: 10.5 } },
     series: [
       {
         name: 'Trung bình', type: 'bar', barMaxWidth: 12, barGap: '20%', barCategoryGap: '28%',

@@ -48,6 +48,8 @@ trong mọi bảng → TỔNG mỗi bảng = Net M1. Không vá hằng số tron
 4. **Kênh** — cột chồng kênh × tháng · bảng cơ cấu kênh · bảng kênh × tháng (Δ tháng cuối /ngày) · nguồn khách · Net thực thu theo kênh / phương thức.
 5. **Thanh toán** — nhóm PTTT (bấm mở dòng gốc) · tỷ trọng tiền mặt theo CH (1 CH → theo tháng) + đường TB.
 
+*(Đường lưới biểu đồ — cập nhật 28/11/2026: toàn bộ 4 biểu đồ của M3 gồm `% thời gian mở cửa vs % Net`, `Thời gian ngồi theo cửa hàng`, `Net theo kênh phục vụ × tháng`, và `Tỷ trọng tiền mặt theo cửa hàng` đều gắn đường lưới nét đứt chuẩn trên trục giá trị — `#E2DED5` nền sáng / `#2C2C36` nền tối — kèm trục cơ sở nét liền và vạch chia, đồng bộ với phong cách biểu đồ M0 Scorecard.)*
+
 *(Đã bỏ khỏi giao diện theo yêu cầu 27–28/11/2026: thẻ **Đối soát với M1**, nút **Xuất CSV**, khối **Nguồn & định nghĩa**, tiêu đề **Phụ lục**, hai khung **Doanh thu theo tài khoản thu ngân** và **Nhãn Nguồn POS → kênh phục vụ**, cùng các dòng chú thích thừa ở Khung giờ / Nguồn khách / Net thực thu. Phép tính và đối soát với M1 vẫn giữ nguyên trong `m3Model.ts` và kiểm tự động bằng `scripts/test-m3.mjs`.)*
 
 Mọi bảng: dòng TỔNG · Top N + "Khác" thay phân trang.
