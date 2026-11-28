@@ -41,19 +41,18 @@ trong mọi bảng → TỔNG mỗi bảng = Net M1. Không vá hằng số tron
 
 ## 2. Thứ tự khối trên trang
 
-1. **Đối soát với M1** — M1 · Σ Kênh · Σ PTTT · Σ Khung giờ · Σ Thứ × Giờ; lệch ≠ 0 → ô `bad` với số lệch cụ thể.
-2. **KPI** — Net · TC · AOV (= Net ÷ TC) · TA (= Net ÷ Guest) · Net/bàn/ngày; Δ so kỳ trước cùng độ dài
+1. **KPI** — Net · TC · AOV (= Net ÷ TC) · TA (= Net ÷ Guest) · Net/bàn/ngày; Δ so kỳ trước cùng độ dài
    (bình quân/ngày + ⚠ nếu có tháng chưa trọn; không có kỳ trước → `—` kèm lý do).
-3. **So sánh cửa hàng** (khi phạm vi > 1 CH) — nhóm theo brand, CH ngoài 7 CH chính vào nhóm **Khác**, dòng cộng nhóm + TỔNG.
-4. **Kênh** — cột chồng kênh × tháng · bảng cơ cấu kênh · bảng kênh × tháng (Δ tháng cuối /ngày) · nguồn khách · Net thực thu.
+2. **So sánh cửa hàng** (khi phạm vi > 1 CH — đặt ngay sau các thẻ KPI, trước Khung giờ) — nhóm theo brand, CH ngoài 7 CH chính vào nhóm **Khác**, dòng cộng nhóm + TỔNG (gồm Net · % Net · TC · AOV · TA · Net/bàn/ngày · % tiền mặt; đã bỏ cột Δ Net/ngày và dòng mô tả).
+3. **Khung giờ** (nút gạt cục bộ Tất cả / Khách lẻ / Khách tiệc) — bảng khung giờ chuẩn hoá · cột đôi % giờ mở cửa vs % Net · heatmap Thứ × Giờ vào (thang 5 bậc màu đậm rõ từ thấp → đỉnh cao điểm, tự thích ứng tương phản sáng/tối) · khu vực bàn (kênh Tại chỗ) · thời gian ngồi (biểu đồ cột TB + trung vị với đường nét đứt TB chuỗi nổi bật kèm nhãn pill phía trên không đè cột, kèm bảng Net/bàn/ngày; đã bỏ dòng mô tả chi tiết).
+4. **Kênh** — cột chồng kênh × tháng · bảng cơ cấu kênh · bảng kênh × tháng (Δ tháng cuối /ngày) · nguồn khách · Net thực thu theo kênh / phương thức.
 5. **Thanh toán** — nhóm PTTT (bấm mở dòng gốc) · tỷ trọng tiền mặt theo CH (1 CH → theo tháng) + đường TB.
-6. **Khung giờ** (nút gạt cục bộ Tất cả / Khách lẻ / Khách tiệc) — bảng khung giờ chuẩn hoá · cột đôi % giờ mở cửa vs % Net · Thứ × Giờ.
-7. **Phụ lục** — khu vực bàn (kênh Tại chỗ) · thời gian ngồi (TB + trung vị + Net/bàn/ngày) · doanh thu theo tài khoản thu ngân · bảng nhãn Nguồn POS → kênh.
-8. **Chân trang** — nguồn · kỳ dữ liệu · ngày chốt · phạm vi · định nghĩa.
 
-Mọi bảng: dòng TỔNG · Top N + "Khác" thay phân trang · nút **Xuất CSV** (tên cột tiếng Việt, số là số).
+*(Đã bỏ khỏi giao diện theo yêu cầu 27–28/11/2026: thẻ **Đối soát với M1**, nút **Xuất CSV**, khối **Nguồn & định nghĩa**, tiêu đề **Phụ lục**, hai khung **Doanh thu theo tài khoản thu ngân** và **Nhãn Nguồn POS → kênh phục vụ**, cùng các dòng chú thích thừa ở Khung giờ / Nguồn khách / Net thực thu. Phép tính và đối soát với M1 vẫn giữ nguyên trong `m3Model.ts` và kiểm tự động bằng `scripts/test-m3.mjs`.)*
+
+Mọi bảng: dòng TỔNG · Top N + "Khác" thay phân trang.
 Định dạng số chuẩn VN (`fmt.ts`, `Intl.NumberFormat('vi-VN')`): một đơn vị mỗi cột — `Net (tr đ)`, `AOV (nghìn đ)`.
-**In Báo Cáo**: A4 ngang, mỗi khối không bị cắt giữa trang, dòng "Đang xem …" + số trang ở lề mỗi trang.
+**In Báo Cáo**: A4 ngang, mỗi khối không bị cắt giữa trang, giữ màu nền heatmap khi in, dòng "Đang xem …" + số trang ở lề mỗi trang.
 
 ## 3. Nhật ký nguyên nhân các khoản lệch (bằng chứng từ dữ liệu)
 
