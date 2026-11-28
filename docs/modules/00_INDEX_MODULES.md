@@ -28,6 +28,7 @@ Mỗi file mô tả một tab theo cùng một cấu trúc:
 | M10 | [`M10_Booking.md`](M10_Booking.md) | Booking & Sự kiện | P6 | ✅ chỉ NDC |
 | M11 | [`M11_Dat_Ban.md`](M11_Dat_Ban.md) | Đặt bàn — phễu chi phí Ads → đơn iPOS theo brand *(trước là M10.1)* | P6.2 | 🟢 file xuất iPOS T9 · 🟡 API chờ duyệt kết nối |
 | R1 | [`R1_Insight.md`](R1_Insight.md) | Insight & Cảnh báo | P9 | ✅ |
+| A1 | [`A1_Phan_quyen.md`](A1_Phan_quyen.md) | Phân quyền xem — Khối I công khai, Khối II + III cần đăng nhập *(không nằm trong menu)* | — | 🟢 chờ khai `HUB_OWNER_*` trên Vercel |
 
 ---
 
