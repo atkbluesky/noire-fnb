@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Search, X, ArrowRight, Layout, Store } from 'lucide-react';
 import { useFilters } from '../../context/FilterContext';
-import { NAVIGATION_GROUPS } from './Sidebar';
+import { visibleNavGroups } from './Sidebar';
+import { useAuth } from '../../context/AuthContext';
 import { HUB_DATA } from '../../data';
 
 export const CommandPalette: React.FC = () => {
   const { isCommandPaletteOpen, setIsCommandPaletteOpen, setActiveView } = useFilters();
+  const { canMkt } = useAuth();
   const [query, setQuery] = useState('');
 
   useEffect(() => {
@@ -26,7 +28,7 @@ export const CommandPalette: React.FC = () => {
   if (!isCommandPaletteOpen) return null;
 
   // Search items across modules, stores, categories
-  const allModules = NAVIGATION_GROUPS.flatMap(g => g.items);
+  const allModules = visibleNavGroups(canMkt).flatMap(g => g.items);
   const matchedModules = allModules.filter(m => 
     m.title.toLowerCase().includes(query.toLowerCase()) || 
     m.code.toLowerCase().includes(query.toLowerCase())

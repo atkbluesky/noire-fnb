@@ -13,6 +13,7 @@
  */
 import { getSql, ictDate, json, monthEnd, isMonth, shiftDays, type AdsEnv, type Sql } from './_shared.js';
 import { dashboardExtras } from './_dashboard.js';
+import { hubAllows } from '../hub/_session.js';
 
 type Period = 'today' | '7d' | 'mtd' | 'month' | 'range';
 
@@ -95,6 +96,8 @@ function groupBy(rows: MartRow[], key: (r: MartRow) => string) {
 
 export async function handleAdsPerformance(req: Request, env: AdsEnv = process.env): Promise<Response> {
   if (req.method !== 'GET') return json(405, { ok: false, error: 'Chỉ nhận GET' });
+  // A1: số Ads thuộc Khối II — chỉ người đăng nhập có quyền `mkt` mới gọi được.
+  if (!await hubAllows(req, env, 'mkt')) return json(403, { ok: false, error: 'Không có quyền xem' });
   if (!env.DATABASE_URL?.trim()) {
     return json(503, {
       ok: false, code: 'NOT_CONFIGURED',

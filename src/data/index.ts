@@ -1,10 +1,12 @@
 import rawHubData from './data.json';
-import rawMktData from './data_mkt.json';
 import { HubData } from '../types/hub';
 import { MktData } from '../types/mkt';
 
 export const HUB_DATA = rawHubData as unknown as HubData;
-export const MKT_DATA = rawMktData as unknown as MktData;
+/** A1: khối Marketing KHÔNG còn đóng vào bundle công khai. Object này rỗng cho tới khi người có
+ *  quyền đăng nhập — src/data/private.ts gọi /api/hub/data rồi đổ số vào (Object.assign), trước
+ *  khi bất kỳ view Khối II / III nào được nạp. */
+export const MKT_DATA = {} as MktData;
 
 export const BRANDS = ['NCB', 'NDC', 'NJFB'] as const;
 export type BrandType = typeof BRANDS[number] | 'ALL';

@@ -19,9 +19,14 @@ import {
   ShieldCheck,
   Menu,
   X,
+  LogIn,
+  LogOut,
+  KeyRound,
 } from 'lucide-react';
 import { useFilters } from '../../context/FilterContext';
 import { HUB_DATA, MKT_DATA } from '../../data';
+import { PUBLIC_VIEWS } from '../../data/private';
+import { useAuth } from '../../context/AuthContext';
 
 export interface NavItem {
   id: string;
@@ -41,7 +46,7 @@ export interface NavGroup {
 
 /** M6 tự đổi nhãn trạng thái theo việc đã nộp `social_month` hay chưa —
  *  không phải sửa tay ở đây mỗi lần khối social có/chưa có số. */
-const SOCIAL_READY = !(MKT_DATA.social?.empty ?? true);
+const socialReady = () => !(MKT_DATA.social?.empty ?? true);
 
 /** KHỐI 0 · QUẢN TRỊ DỮ LIỆU (D1 Kho dữ liệu & QA · D2 Bản đồ hệ thống) — ẩn khỏi
  *  menu vì hệ thống có nhiều người xem, không cần lộ ra khối vận hành/kỹ thuật nội bộ.
@@ -110,8 +115,9 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
         code: 'M6',
         title: 'Social Media',
         icon: <Share2 className="h-4 w-4" />,
-        status: SOCIAL_READY ? 'ok' : 'warning',
-        statusText: SOCIAL_READY ? 'Kênh sở hữu' : 'Chờ số',
+        status: 'warning',
+        statusText: 'Chờ số', // visibleNavGroups() tính lại sau khi số Marketing đã tải
+
       },
       /* M6.2 Social Auto — tạm ẩn khỏi menu cho tới khi có đăng nhập người dùng.
          Route 'm62' trong App.tsx và API /api/social vẫn giữ nguyên.
@@ -213,11 +219,33 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
   },
 ];
 
+/**
+ * A1 · Menu theo quyền: khách chỉ thấy Khối I (PUBLIC_VIEWS); người có quyền `mkt` thấy đủ.
+ * Sidebar, ⌘K và TopHeader đều đọc qua hàm này — không để lộ tên màn Marketing cho khách.
+ */
+export function visibleNavGroups(canMkt: boolean): NavGroup[] {
+  if (!canMkt) {
+    return NAVIGATION_GROUPS
+      .map(g => ({ ...g, items: g.items.filter(it => PUBLIC_VIEWS.includes(it.id)) }))
+      .filter(g => g.items.length);
+  }
+  const ready = socialReady();
+  return NAVIGATION_GROUPS.map(g => ({
+    ...g,
+    items: g.items.map(it => it.id === 'm6'
+      ? { ...it, status: ready ? 'ok' as const : 'warning' as const, statusText: ready ? 'Kênh sở hữu' : 'Chờ số' }
+      : it),
+  }));
+}
+
 export const Sidebar: React.FC = () => {
   const { activeView, setActiveView, isSidebarOpen, setSidebarOpen } = useFilters();
+  const { user, canMkt, isOwner, logout } = useAuth();
+  const groups = visibleNavGroups(canMkt);
 
   // Đếm trên CẢ HAI khối — trước đây chỉ đếm khối POS nên số hiển thị thiếu 2 chốt marketing.
-  const allQA = [...(HUB_DATA.qa || []), ...(MKT_DATA.qa || [])];
+  // A1: khách chỉ đếm chốt của khối POS (MKT_DATA rỗng khi chưa đăng nhập).
+  const allQA = [...(HUB_DATA.qa || []), ...(canMkt ? MKT_DATA.qa || [] : [])];
   const totalQA = allQA.length;
   const passedQA = allQA.filter(q => q.ok).length;
 
@@ -282,7 +310,7 @@ export const Sidebar: React.FC = () => {
 
       {/* Navigation List */}
       <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
-        {NAVIGATION_GROUPS.map(group => (
+        {groups.map(group => (
           <div key={group.groupTitle} className="space-y-1">
             <h2 className="px-2 pt-2.5 pb-1 text-[10.5px] font-black uppercase tracking-wider text-brand-text">
               {group.groupTitle}
@@ -338,6 +366,43 @@ export const Sidebar: React.FC = () => {
         <p className="text-brand-faint text-[9px]">
           {HUB_DATA.meta.rows_bill?.toLocaleString()} HĐ · {HUB_DATA.meta.rows_item?.toLocaleString()} dòng món
         </p>
+        {/* A1 · Tài khoản — lối đăng nhập kín đáo cho người được cấp quyền. */}
+        <div className="flex items-center justify-between gap-2 pt-1.5">
+          {user ? (
+            <>
+              <span className="truncate text-brand-muted" title={user.email}>{user.email}</span>
+              <span className="flex flex-shrink-0 items-center gap-1">
+                {isOwner && (
+                  <button
+                    onClick={() => { setActiveView('a1'); setSidebarOpen(false); }}
+                    className="rounded p-1 hover:bg-brand-card hover:text-brand-text"
+                    title="A1 · Quản lý quyền xem"
+                    aria-label="Quản lý quyền xem"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                <button
+                  onClick={() => { void logout(); }}
+                  className="rounded p-1 hover:bg-brand-card hover:text-brand-text"
+                  title="Đăng xuất"
+                  aria-label="Đăng xuất"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </button>
+              </span>
+            </>
+          ) : (
+            <button
+              onClick={() => { setActiveView('login'); setSidebarOpen(false); }}
+              className="ml-auto rounded p-1 text-brand-faint hover:bg-brand-card hover:text-brand-text"
+              title="Đăng nhập"
+              aria-label="Đăng nhập"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       </div>
       </aside>
     </>

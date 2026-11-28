@@ -1,4 +1,4 @@
-import RES from '../data/reservation.json';
+import { PRIVATE_JSON } from '../data/private';
 
 /* ════════════════════════════════════════════════════════════════════
    M11 · ĐẶT BÀN — mô hình phễu Ads → đơn đặt bàn iPOS, chia theo brand
@@ -45,7 +45,8 @@ interface ResFile {
   ads: Record<string, ResAds>;
 }
 
-export const RESERVATION = RES as unknown as ResFile;
+/** A1: reservation.json lấy qua /api/hub/data (đã nạp trước khi M11 mở) — không import tĩnh. */
+export const RESERVATION = (PRIVATE_JSON.reservation ?? { months: [], ads_items: [] }) as unknown as ResFile;
 export const RES_MONTHS = RESERVATION.months.map(m => m.month);
 export const ITEM_DEFS = RESERVATION.ads_items;
 

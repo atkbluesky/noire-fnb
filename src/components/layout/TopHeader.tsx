@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Search, Printer, Calendar, Sun, Moon, Menu, FileText, ChevronDown, Building2, TrendingUp } from 'lucide-react';
 import { useFilters } from '../../context/FilterContext';
-import { NAVIGATION_GROUPS } from './Sidebar';
+import { visibleNavGroups } from './Sidebar';
+import { useAuth } from '../../context/AuthContext';
 import { HUB_DATA } from '../../data';
 
 export interface DriveReportItem {
@@ -29,6 +30,7 @@ export const DRIVE_REPORT_LINKS: DriveReportItem[] = [
 
 export const TopHeader: React.FC = () => {
   const { activeView, setIsCommandPaletteOpen, theme, toggleTheme, toggleSidebar } = useFilters();
+  const { canMkt } = useAuth();
   const [isReportOpen, setIsReportOpen] = useState(false);
   const reportDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -59,13 +61,21 @@ export const TopHeader: React.FC = () => {
   let currentGroup = '';
   let currentItem: any = null;
 
-  for (const group of NAVIGATION_GROUPS) {
+  for (const group of visibleNavGroups(canMkt)) {
     const found = group.items.find(it => it.id === activeView);
     if (found) {
       currentGroup = group.groupTitle;
       currentItem = found;
       break;
     }
+  }
+  // A1 · hai màn không nằm trong menu.
+  if (!currentItem && activeView === 'a1') {
+    currentGroup = 'QUẢN TRỊ';
+    currentItem = { code: 'A1', title: 'Quản lý quyền xem' };
+  } else if (!currentItem && activeView === 'login') {
+    currentGroup = 'TÀI KHOẢN';
+    currentItem = { code: '', title: 'Đăng nhập' };
   }
 
   const handlePrint = () => {

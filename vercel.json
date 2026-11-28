@@ -2,6 +2,9 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "functions": {
+    "api/hub/[action].ts": { "includeFiles": "src/data/*.json" }
+  },
   "crons": [
     { "path": "/api/zalo/snapshot", "schedule": "5 17 * * *" },
     { "path": "/api/ipos/sync", "schedule": "15 17 * * *" },

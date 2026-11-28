@@ -20,6 +20,10 @@ import { handleAdsSync } from './api/ads/sync';
 import { handleAdsPerformance } from './api/ads/performance';
 import { handleAdsExport } from './api/ads/export';
 import type { AdsEnv } from './api/ads/_shared';
+import { handleHubAuth } from './api/hub/_auth';
+import { handleHubUsers } from './api/hub/_users';
+import { handleHubData, PRIVATE_DATA_FILES, PRIVATE_HUB_KEYS } from './api/hub/_data';
+import type { HubEnv } from './api/hub/_session';
 
 /* Trên Vercel, api/feedback.ts tự chạy thành Function. Dev server và `vite preview`
    không biết thư mục api/, nên plugin này gắn đúng hàm đó vào /api/feedback để chạy
@@ -253,11 +257,75 @@ function adsApi(env: AdsEnv): Plugin {
   };
 }
 
+/** A1 · /api/hub/* (đăng nhập · quản lý quyền · dữ liệu Khối II) chạy local giống Vercel.
+ *  Trả nguyên byte (không .text()) vì /api/hub/data nén gzip. */
+function hubApi(env: HubEnv): Plugin {
+  const routes: Record<string, (req: Request, env: HubEnv) => Promise<Response>> = {
+    auth: handleHubAuth, users: handleHubUsers, data: handleHubData,
+  };
+  const middleware: Connect.NextHandleFunction = async (req, res, next) => {
+    try {
+      const [pathPart, query = ''] = (req.url ?? '/').split('?');
+      const action = pathPart.replace(/^\/+|\/+$/g, '');
+      const handler = Object.hasOwn(routes, action) ? routes[action] : undefined;
+      if (!handler) return next();
+      req.setEncoding('utf8');
+      let body = '';
+      for await (const chunk of req) body += chunk;
+      const headers = new Headers();
+      for (const [key, value] of Object.entries(req.headers)) {
+        if (value !== undefined) headers.set(key, Array.isArray(value) ? value.join(', ') : value);
+      }
+      if (req.socket.remoteAddress) headers.set('x-real-ip', req.socket.remoteAddress);
+      const method = req.method ?? 'GET';
+      const response = await handler(new Request(
+        `http://${req.headers.host ?? 'localhost'}/api/hub/${action}${query ? `?${query}` : ''}`,
+        { method, headers, body: ['GET', 'HEAD'].includes(method) ? undefined : body },
+      ), env);
+      res.statusCode = response.status;
+      response.headers.forEach((value, key) => res.setHeader(key, value));
+      res.end(Buffer.from(await response.arrayBuffer()));
+    } catch (error) {
+      next(error);
+    }
+  };
+  return {
+    name: 'noire-hub-api',
+    configureServer(server) { server.middlewares.use('/api/hub', middleware); },
+    configurePreviewServer(server) { server.middlewares.use('/api/hub', middleware); },
+  };
+}
+
+/** A1 · Giữ dữ liệu Khối II + III ngoài bundle JS công khai.
+ *  1. Gỡ các trường Marketing (PRIVATE_HUB_KEYS) khỏi data.json khi đóng gói — file trên đĩa giữ
+ *     nguyên đủ trường cho script/QA và cho /api/hub/data đọc.
+ *  2. Chặn cứng: view nào lỡ `import` tĩnh data_mkt / campaign / reservation / budget_q4 → lỗi build.
+ *     Dữ liệu đó phải lấy qua src/data/private.ts (gọi /api/hub/data sau khi đăng nhập). */
+function hubPrivateData(): Plugin {
+  const clean = (id: string) => id.split('?')[0].split('\\').join('/');
+  return {
+    name: 'noire-hub-private',
+    enforce: 'pre',
+    load(id) {
+      const file = clean(id);
+      const hit = PRIVATE_DATA_FILES.find(f => file.endsWith(`/src/data/${f}`));
+      if (hit) this.error(`[A1] src/data/${hit} là dữ liệu riêng tư — không import tĩnh vào frontend; dùng src/data/private.ts.`);
+      return null;
+    },
+    transform(code, id) {
+      if (!clean(id).endsWith('/src/data/data.json')) return null;
+      const data = JSON.parse(code) as Record<string, unknown>;
+      for (const key of PRIVATE_HUB_KEYS) delete data[key];
+      return { code: JSON.stringify(data), map: null };
+    },
+  };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
-  const serverEnv = loadEnv(mode, process.cwd(), '') as ZaloEnv & FeedbackEnv & IposEnv & SocialEnv & AdsEnv;
+  const serverEnv = loadEnv(mode, process.cwd(), '') as ZaloEnv & FeedbackEnv & IposEnv & SocialEnv & AdsEnv & HubEnv;
   return {
-    plugins: [react(), feedbackApi(serverEnv), zaloApi(serverEnv), iposApi(serverEnv), socialApi(serverEnv), adsApi(serverEnv)],
+    plugins: [hubPrivateData(), react(), feedbackApi(serverEnv), zaloApi(serverEnv), iposApi(serverEnv), socialApi(serverEnv), adsApi(serverEnv), hubApi(serverEnv)],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),
@@ -266,6 +334,9 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 3001,
       open: false,
+      watch: {
+        ignored: ['**/L0_input/**', '**/data_input/**', '**/*.xlsx'],
+      },
     },
     build: {
       outDir: 'dist',
