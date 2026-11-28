@@ -45,6 +45,19 @@ trong mọi bảng → TỔNG mỗi bảng = Net M1. Không vá hằng số tron
    (bình quân/ngày + ⚠ nếu có tháng chưa trọn; không có kỳ trước → `—` kèm lý do).
 2. **So sánh cửa hàng** (khi phạm vi > 1 CH — đặt ngay sau các thẻ KPI, trước Khung giờ) — nhóm theo brand, CH ngoài 7 CH chính vào nhóm **Khác**, dòng cộng nhóm + TỔNG (gồm Net · % Net · TC · AOV · TA · Net/bàn/ngày · % tiền mặt; đã bỏ cột Δ Net/ngày và dòng mô tả).
 3. **Khung giờ** (nút gạt cục bộ Tất cả / Khách lẻ / Khách tiệc) — bảng khung giờ chuẩn hoá · cột đôi % giờ mở cửa vs % Net · heatmap Thứ × Giờ vào (thang 5 bậc màu đậm rõ từ thấp → đỉnh cao điểm, tự thích ứng tương phản sáng/tối) · khu vực bàn (kênh Tại chỗ) · thời gian ngồi (biểu đồ cột TB + trung vị với đường nét đứt TB chuỗi nổi bật kèm nhãn pill phía trên không đè cột, kèm bảng Net/bàn/ngày; đã bỏ dòng mô tả chi tiết).
+   Ngay dưới hai khung Khu vực bàn / Thời gian ngồi là hàng **Boxplot (phân bố)** — thêm 28/11/2026, chịu nút gạt Tất cả / Lẻ / Tiệc:
+   - **Phân bố Net/ngày theo thứ** (dưới Khu vực bàn): mỗi điểm = Σ Net các CH đang chọn trong một ngày, nguồn M1 doanh thu ngày
+     (`src/data/daily.json` → `rows` / `party`; lẻ = rows − party). Khách tiệc chỉ lấy ngày có HĐ tiệc, số ngày không có tiệc ghi ở mô tả.
+     Hàm `dailyNetByDow()`.
+   - **Phân bố thời gian ngồi theo cửa hàng** (1 CH → theo tháng; dưới Thời gian ngồi): cùng tập HĐ với `dwellStats` (Tại chỗ, đã loại > 240′; mô tả thẻ trên giao diện rút gọn không hiện `, đã loại > 240′`),
+     tứ phân vị tính chính xác từ histogram phút `m3_dwell`. Hàm `dwellBox()` — trung vị = đúng số trung vị của khung Thời gian ngồi.
+   - Cách vẽ chung: hộp = Q1–Q3 · vạch = trung vị (in số đậm ở đầu râu) · râu = **P10–P90** (không dùng 1,5×IQR vì dữ liệu lệch phải mạnh)
+     · ◆ = trung bình · nét đứt = trung vị cả phạm vi · trục ghi số ngày / số HĐ (n) từng hộp · tooltip có min/max.
+     Phân vị nội suy tuyến tính giữa hai hạng kề (`arrayBox`, `histBox` trong `m3Model.ts`).
+   - Mỗi khung có **một dòng đọc nhanh** sinh từ số: thứ có trung vị cao/thấp nhất, thứ dao động rộng nhất; CH có ¼ số HĐ đóng trong ≤ 2′
+     (n ≥ 30) → ghi rõ thời gian ở CH đó phản ánh thao tác POS (gọi món & trả tiền tại quầy), không phải thời gian khách ngồi thật.
+   - Không phải so sánh kỳ → không gắn icon tăng / giảm (QT2.6).
+   - `BoxplotChart` của ECharts đăng ký ngay trong `CapacityView.tsx` (`echarts.use`), **không** sửa `src/components/charts/EChartWrapper.tsx`.
 4. **Kênh** — cột chồng kênh × tháng · bảng cơ cấu kênh · bảng kênh × tháng (Δ tháng cuối /ngày) · nguồn khách · Net thực thu theo kênh / phương thức.
 5. **Thanh toán** — nhóm PTTT (bấm mở dòng gốc) · tỷ trọng tiền mặt theo CH (1 CH → theo tháng) + đường TB.
 
@@ -153,4 +166,7 @@ Ngoại lệ QT1.2 đã được user duyệt; làm theo kiểu tương thích n
 
 - Grab giao hàng chỉ 0,04% Net — dưới ngưỡng 1% nên chỉ báo cáo 3 dòng, không dựng slide riêng.
 - Trưa + Tối = 63% Net trên 44% thời gian mở cửa; Sáng 19,3% Net / 27,8% thời gian; Khuya 0,5% Net (số cũ "11,8%" là do lỗi gán khung giờ).
+- Boxplot (7 CH · T1–T10): Net/ngày trung vị 149,3 tr; Thứ 2 thấp nhất (127,5 tr), Thứ 6 cao nhất (162,2 tr); Thứ 5 – Thứ 6 dao động rộng nhất
+  (P90 ≈ 242 tr). Thời gian ngồi: NCB·The Mett Q1 = 1′ / trung vị 10′, NCB·SKC Q1 = 2′ / trung vị 36′ → không dùng làm thời gian ngồi thật
+  khi tính vòng quay bàn; NDC·Berkley · NJFB·SSV · NJFB·Crest · NDC·NTMK trung vị 69–79′.
 - Thẻ 40,3% · Chuyển khoản 33,9% · Tiền mặt 15,2% Net (T1–T10, 7 CH); NCB·SKC cao nhất 20,8% tiền mặt.

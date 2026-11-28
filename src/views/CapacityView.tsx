@@ -3,13 +3,21 @@ import { ChevronDown, ChevronRight, AlertTriangle } from 'lucide-react';
 import { useFilters, storeScopeLabel } from '../context/FilterContext';
 import { HUB_DATA, ALL_STORES } from '../data';
 import { CAPACITY } from '../data/capacity';
+import { DAILY, DAILY_PARTY } from '../data/daily';
 import { Card } from '../components/common/Card';
 import { DeltaText } from '../components/common/DeltaText';
 import { EChartWrapper } from '../components/charts/EChartWrapper';
 import type { EChartsOption } from 'echarts';
+import * as echarts from 'echarts/core';
+import { BoxplotChart } from 'echarts/charts';
+
+// Boxplot chỉ M3 dùng → đăng ký tại đây (echarts/core là một thể hiện dùng chung) thay vì sửa
+// danh sách trong src/components/charts/EChartWrapper.tsx (code hệ thống, QT1.2). Gói chỉ vào chunk M3.
+echarts.use([BoxplotChart]);
 import {
   M3Bundle, Q, Seg, Row, adjTotals, channelRows, sourceRows, channelByMonth,
   payRows, cashShare, netRealized, daypartRows, heatGrid, dwellStats, netPerTableDay, zoneRows,
+  dwellBox, dailyNetByDow, BoxStat,
   kpi, kpiDelta, prevMonths, storeCompare, StoreCmpRow, PayGroupRow, FeeRow, NamedRow,
 } from './capacity/m3Model';
 import { fmtNum, fmtPct, fmtTr, fmtK, fmtVND, fmtDelta, fmtMonth, DASH } from './capacity/fmt';
@@ -130,6 +138,17 @@ const Kpi: React.FC<{ label: string; formula: string; value: string; delta?: num
     </div>
   );
 
+/** Chú giải cách đọc boxplot — dùng chung 2 khối phân bố. */
+const BoxLegend: React.FC<{ refText?: string }> = ({ refText }) => (
+  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-brand-faint">
+    <span className="inline-flex items-center gap-1"><span className="inline-block h-2.5 w-4 rounded-sm border border-[#9A7A3A] bg-[rgba(197,160,89,0.30)]" />Hộp = Q1–Q3 (50% ở giữa)</span>
+    <span>Vạch trong hộp = trung vị (số in đậm)</span>
+    <span>Râu = P10–P90</span>
+    <span>◆ = trung bình</span>
+    {refText && <span className="inline-flex items-center gap-1"><span className="inline-block w-4 border-t-2 border-dashed border-[#B45309] dark:border-[#F59E0B]" />{refText}</span>}
+  </div>
+);
+
 const SegToggle: React.FC<{ seg: Seg; set: (s: Seg) => void; min: number }> = ({ seg, set, min }) => (
   <div className="inline-flex rounded-lg border border-brand-border p-0.5 text-[11px] print:hidden">
     {([['ALL', 'Tất cả'], ['solo', 'Khách lẻ'], ['party', `Khách tiệc (≥${min} khách)`]] as [Seg, string][]).map(([k, l]) => (
@@ -193,6 +212,9 @@ export const CapacityView: React.FC = () => {
   const segLabel = seg === 'ALL' ? 'Tất cả khách' : seg === 'solo' ? 'Khách lẻ' : `Khách tiệc (≥${B.cfg.guest_party_min} khách/HĐ)`;
   const zRows = zoneRows(B, q, 14);
   const dwellByMonth = single ? selectedMonths.map(m => ({ m, d: dwellStats(B, { ...qSeg, months: [m] }).chain, npt: netPerTableDay(B, { ...qSeg, months: [m] }).value })) : [];
+  /* Boxplot: phân bố thời gian ngồi (theo CH, 1 CH → theo tháng) · Net/ngày theo thứ (nguồn M1 doanh thu ngày) */
+  const dwBox = dwellBox(B, qSeg, single ? 'month' : 'store');
+  const dowBox = dailyNetByDow(DAILY, DAILY_PARTY, qSeg);
 
   /* ── So sánh cửa hàng ── */
   const cmp = stores.length > 1 ? storeCompare(B, sm, HUB_DATA.stores as any, q, prev, cov) : [];
@@ -338,6 +360,83 @@ export const CapacityView: React.FC = () => {
     ],
   };
   const DOW = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
+
+  /* ── Boxplot dùng chung: hộp Q1–Q3 · vạch = trung vị · râu P10–P90 · ◆ = trung bình ── */
+  const boxBorder = isDark ? '#D9B56C' : '#9A7A3A';
+  const boxFill = isDark ? 'rgba(197,160,89,0.26)' : 'rgba(197,160,89,0.30)';
+  const boxMean = isDark ? '#E7E5DF' : '#27272A';
+  const boxRefColor = isDark ? '#F59E0B' : '#B45309';
+  const boxTip = (title: string, b: BoxStat, unit: string, f: (v: number | null) => string, nLabel: string) =>
+    `<b>${title}</b> <span style="opacity:.7">· ${fmtNum(b.n)} ${nLabel}</span><br/>` +
+    `P90: ${f(b.p90)} ${unit}<br/>Q3 (75%): ${f(b.q3)} ${unit}<br/><b>Trung vị: ${f(b.median)} ${unit}</b><br/>` +
+    `Q1 (25%): ${f(b.q1)} ${unit}<br/>P10: ${f(b.p10)} ${unit}<br/>Trung bình: ${f(b.mean)} ${unit}<br/>` +
+    `<span style="opacity:.7">Thấp nhất ${f(b.min)} · cao nhất ${f(b.max)} ${unit}</span>`;
+  const boxData = (bs: BoxStat[]): number[][] => bs.map(b => (b.n ? [b.p10!, b.q1!, b.median!, b.q3!, b.p90!] : []));
+
+  // 1) Thời gian ngồi — ngang, mỗi CH (hoặc mỗi tháng khi lọc 1 CH) một hộp
+  const dwG = dwBox.groups;
+  const dwLabel = (k: string) => (single ? fmtMonth(k) : storeName(k));
+  const fMin = (v: number | null) => fmtNum(v, 0);
+  const dwellBoxOpt: EChartsOption = {
+    tooltip: { trigger: 'item', confine: true,
+      formatter: (p: any) => { const g = dwG[p.dataIndex]; return g ? boxTip(dwLabel(g.key), g, 'phút', fMin, 'HĐ') : ''; } },
+    grid: { top: 28, right: 56, bottom: 22, left: 12, containLabel: true },
+    xAxis: { type: 'value', name: 'phút', nameGap: 8, nameTextStyle: { fontSize: 10 }, min: 0, axisLine: axisLineShown, axisTick: { show: true }, axisLabel: { fontSize: 10 }, splitLine: gridSplitLine },
+    yAxis: { type: 'category', inverse: true, data: dwG.map(g => g.key), axisLine: axisLineShown,
+      axisLabel: { interval: 0, formatter: (k: string) => { const g = dwG.find(x => x.key === k); return `{a|${dwLabel(k)}}\n{b|${fmtNum(g?.n)} HĐ}`; },
+        rich: { a: { fontSize: 10.5, color: isDark ? '#D6D3CA' : '#3F3D38' }, b: { fontSize: 9, color: '#9E9B93', padding: [2, 0, 0, 0] } } } },
+    series: [
+      { name: 'Phân bố', type: 'boxplot', data: boxData(dwG), boxWidth: [8, 18],
+        itemStyle: { color: boxFill, borderColor: boxBorder, borderWidth: 1.5 },
+        markLine: dwBox.chain.median == null ? undefined : { silent: true, symbol: 'none', lineStyle: { color: boxRefColor, width: 1.5, type: [6, 4] },
+          label: { show: false }, data: [{ xAxis: dwBox.chain.median }] } },
+      { name: 'Trung bình', type: 'scatter', symbol: 'diamond', symbolSize: 8, z: 5, itemStyle: { color: boxMean }, tooltip: { show: false },
+        data: dwG.map((g, i) => [g.mean, i]) },
+      { name: 'Nhãn trung vị', type: 'scatter', symbolSize: 0, silent: true, tooltip: { show: false },
+        data: dwG.map((g, i) => [g.p90, i]),
+        label: { show: true, position: 'right', distance: 6, fontSize: 10, fontWeight: 700, color: isDark ? '#E7E5DF' : '#27272A',
+          formatter: (p: any) => `${fmtNum(dwG[p.dataIndex]?.median, 0)}′` } },
+    ],
+  };
+
+  // 2) Net/ngày theo thứ — đứng, 7 hộp Thứ 2 → CN
+  const dwD = dowBox.byDow;
+  const fTr = (v: number | null) => fmtTr(v, 1);
+  const dowBoxOpt: EChartsOption = {
+    tooltip: { trigger: 'item', confine: true,
+      formatter: (p: any) => { const g = dwD[p.dataIndex]; return g ? boxTip(DOW[g.dow], g, 'tr đ', fTr, 'ngày') : ''; } },
+    grid: { top: 30, right: 16, bottom: 24, left: 12, containLabel: true },
+    xAxis: { type: 'category', data: dwD.map(g => g.dow), axisLine: axisLineShown,
+      axisLabel: { interval: 0, formatter: (v: string) => { const g = dwD[Number(v)]; return `{a|${DOW[Number(v)]}}\n{b|${fmtNum(g?.n)} ngày}`; },
+        rich: { a: { fontSize: 10.5, color: isDark ? '#D6D3CA' : '#3F3D38' }, b: { fontSize: 9, color: '#9E9B93', padding: [2, 0, 0, 0] } } } },
+    yAxis: { type: 'value', name: 'tr đ / ngày', nameTextStyle: { fontSize: 10 }, min: 0, axisLabel: { fontSize: 10, formatter: (v: number) => fmtTr(v, 0) }, splitLine: gridSplitLine },
+    series: [
+      { name: 'Phân bố', type: 'boxplot', data: boxData(dwD), boxWidth: [10, 34],
+        itemStyle: { color: boxFill, borderColor: boxBorder, borderWidth: 1.5 },
+        markLine: dowBox.all.median == null ? undefined : { silent: true, symbol: 'none', lineStyle: { color: boxRefColor, width: 1.5, type: [6, 4] },
+          label: { show: false }, data: [{ yAxis: dowBox.all.median }] } },
+      { name: 'Trung bình', type: 'scatter', symbol: 'diamond', symbolSize: 8, z: 5, itemStyle: { color: boxMean }, tooltip: { show: false },
+        data: dwD.map((g, i) => [i, g.mean]) },
+      { name: 'Nhãn trung vị', type: 'scatter', symbolSize: 0, silent: true, tooltip: { show: false },
+        data: dwD.map((g, i) => [i, g.p90]),
+        label: { show: true, position: 'top', distance: 4, fontSize: 10, fontWeight: 700, color: isDark ? '#E7E5DF' : '#27272A',
+          formatter: (p: any) => fTr(dwD[p.dataIndex]?.median ?? null) } },
+    ],
+  };
+  /* Một dòng đọc nhanh dưới mỗi boxplot — sinh từ số, không viết cứng */
+  const dowWith = dwD.filter(g => g.n && g.median != null);
+  const byMed = [...dowWith].sort((a, b) => b.median! - a.median!);
+  const widest = [...dowWith].sort((a, b) => (b.p90! - b.p10!) - (a.p90! - a.p10!))[0];
+  const dowInsight = byMed.length > 1
+    ? `Trung vị cao nhất: ${DOW[byMed[0].dow]} (${fTr(byMed[0].median)} tr) · thấp nhất: ${DOW[byMed[byMed.length - 1].dow]} (${fTr(byMed[byMed.length - 1].median)} tr) · dao động rộng nhất: ${DOW[widest.dow]} (P10–P90: ${fTr(widest.p10)}–${fTr(widest.p90)} tr).`
+    : null;
+  const quick = single ? [] : dwG.filter(g => g.n >= 30 && g.q1 != null && g.q1 <= 2);
+  const dwWith = dwG.filter(g => g.median != null);
+  const dwellInsight = quick.length
+    ? `${quick.map(g => dwLabel(g.key)).join(', ')}: ¼ số HĐ đóng trong ≤ 2′ sau khi mở — thời gian ở đây phản ánh cách thao tác POS (gọi món & trả tiền tại quầy), không phải thời gian khách ngồi thật.`
+    : dwWith.length > 1
+      ? `Trung vị dài nhất: ${dwLabel(dwWith.reduce((a, b) => (b.median! > a.median! ? b : a)).key)} (${fMin(Math.max(...dwWith.map(g => g.median!)))}′) · ngắn nhất: ${dwLabel(dwWith.reduce((a, b) => (b.median! < a.median! ? b : a)).key)} (${fMin(Math.min(...dwWith.map(g => g.median!)))}′).`
+      : null;
   const hLabel = (h: number) => (h < 0 ? '0–5h' : `${h}h`);
   const heatMax = Math.max(0, ...heat.grid.flat().map(c => c.avg ?? 0));
   const heatStops = theme === 'dark' ? HEAT_STOPS_DARK : HEAT_STOPS_LIGHT;
@@ -458,6 +557,22 @@ export const CapacityView: React.FC = () => {
                 <td className="text-right font-mono">{fmtNum(r.mean, 1)}</td><td className="text-right font-mono">{fmtNum(r.median, 1)}</td>
                 <td className="text-right font-mono">{fmtTr(r.npt, 2)}</td></tr>))}</tbody>
           </table>
+        </Card>
+      </div>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <Card title="Phân bố Net/ngày theo thứ"
+          description={`${segLabel} · mỗi điểm = Net một ngày của phạm vi đang chọn (nguồn M1 doanh thu ngày) · ${fmtNum(dowBox.days)} ngày${seg === 'party' ? ` có tiệc (bỏ ${fmtNum(dowBox.zeroDays)} ngày không có tiệc)` : ''}`}
+          chip="BOXPLOT" className="m3-sec">
+          {dowBox.days ? <EChartWrapper option={dowBoxOpt} height={300} /> : <div className="py-10 text-center text-xs text-brand-muted">{DASH} Không có ngày có dữ liệu trong kỳ lọc</div>}
+          <BoxLegend refText={`Nét đứt = trung vị mọi ngày (${fmtTr(dowBox.all.median, 1)} tr)`} />
+          {dowInsight && <div className="mt-1.5 text-[10.5px] text-brand-muted">{dowInsight}</div>}
+        </Card>
+        <Card title={single ? 'Phân bố thời gian ngồi theo tháng' : 'Phân bố thời gian ngồi theo cửa hàng'}
+          description={`${segLabel} · HĐ kênh Tại chỗ · ${fmtNum(dwBox.chain.n)} HĐ`}
+          chip="BOXPLOT" className="m3-sec">
+          {dwG.length ? <EChartWrapper option={dwellBoxOpt} height={Math.max(240, dwG.length * 44 + 60)} /> : <div className="py-10 text-center text-xs text-brand-muted">{DASH} Không có HĐ tại chỗ trong kỳ lọc</div>}
+          <BoxLegend refText={`Nét đứt = trung vị ${single ? 'cả kỳ' : 'phạm vi đang chọn'} (${fmtNum(dwBox.chain.median, 0)}′)`} />
+          {dwellInsight && <div className="mt-1.5 text-[10.5px] text-brand-muted">{dwellInsight}</div>}
         </Card>
       </div>
 

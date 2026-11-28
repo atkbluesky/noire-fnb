@@ -351,6 +351,78 @@ export function dwellStats(B: M3Bundle, q: Q): { chain: DwellStat; byStore: (Dwe
   return { chain: { n: all.n, mean: div(all.sum, all.n), median: histMedian(all.h, all.n), over: all.over, invalid: all.invalid }, byStore };
 }
 
+/* ───────────────────────── Boxplot (phân bố) ───────────────────────── */
+/**
+ * Hộp = Q1–Q3, vạch giữa = trung vị, râu = P10–P90 (không dùng 1,5×IQR vì dữ liệu lệch phải mạnh),
+ * min/max chỉ ghi trong tooltip. Phân vị nội suy tuyến tính giữa hai hạng kề (cùng cách tính
+ * với `histMedian`: p = 0,5 ra đúng trung vị của khối Thời gian ngồi).
+ */
+export interface BoxStat { n: number; min: number | null; p10: number | null; q1: number | null; median: number | null; q3: number | null; p90: number | null; max: number | null; mean: number | null }
+const emptyBox = (n = 0): BoxStat => ({ n, min: null, p10: null, q1: null, median: null, q3: null, p90: null, max: null, mean: null });
+function boxFrom(n: number, at: (i: number) => number, sum: number): BoxStat {
+  if (!n) return emptyBox();
+  const qt = (p: number) => { const pos = p * (n - 1), lo = Math.floor(pos), hi = Math.ceil(pos); const a = at(lo); return a + (at(hi) - a) * (pos - lo); };
+  return { n, min: at(0), p10: qt(0.1), q1: qt(0.25), median: qt(0.5), q3: qt(0.75), p90: qt(0.9), max: at(n - 1), mean: sum / n };
+}
+function histBox(h: Map<number, number>): BoxStat {
+  const keys = [...h.keys()].sort((a, b) => a - b);
+  let n = 0, sum = 0; for (const k of keys) { n += h.get(k)!; sum += k * h.get(k)!; }
+  const at = (i: number) => { let c = 0; for (const k of keys) { c += h.get(k)!; if (c > i) return k; } return keys[keys.length - 1]; };
+  return boxFrom(n, at, sum);
+}
+/** Phân vị của một mảng số (tự sắp xếp). */
+export function arrayBox(v: number[]): BoxStat {
+  const s = [...v].sort((a, b) => a - b);
+  return boxFrom(s.length, i => s[i], s.reduce((a, x) => a + x, 0));
+}
+
+/**
+ * Phân bố thời gian ngồi (phút) — cùng tập HĐ với `dwellStats` (kênh Tại chỗ, đã loại > max_min).
+ * by = 'store' → mỗi cửa hàng một hộp; 'month' → mỗi tháng một hộp (khi lọc 1 cửa hàng).
+ */
+export function dwellBox(B: M3Bundle, q: Q, by: 'store' | 'month' = 'store'): { chain: BoxStat; groups: (BoxStat & { key: string })[] } {
+  const ok = sel(q), per = new Map<string, Map<number, number>>(), all = new Map<number, number>();
+  for (const [m, s, seg, , , , , hist] of B.dwell) {
+    if (!ok(m, s) || !segOk(q, seg)) continue;
+    const k = by === 'store' ? s : m;
+    const h = per.get(k) ?? new Map<number, number>();
+    histMerge(h, hist); histMerge(all, hist); per.set(k, h);
+  }
+  const groups = [...per.entries()].map(([key, h]) => ({ key, ...histBox(h) }));
+  if (by === 'store') groups.sort((a, b) => (b.median ?? 0) - (a.median ?? 0));
+  else groups.sort((a, b) => a.key.localeCompare(b.key));
+  return { chain: histBox(all), groups };
+}
+
+/** Dòng doanh thu ngày (nguồn M1: daily.json → rows / party). */
+export interface DayRow { date: string; store: string; net: number; tc?: number; guest?: number }
+/**
+ * Net/ngày của phạm vi lọc theo thứ trong tuần (0 = Thứ 2 … 6 = CN).
+ * Mỗi điểm = Σ Net các cửa hàng đang chọn trong một ngày có dữ liệu (nguồn M1 doanh thu ngày).
+ * Phân khúc: Tất cả = rows · Khách tiệc = party · Khách lẻ = rows − party (đúng định nghĩa M1).
+ * Khách tiệc: chỉ lấy NGÀY CÓ HĐ tiệc (đa số ngày = 0 sẽ ép hộp về 0, không đọc được);
+ * số ngày không có tiệc trả riêng ở `zeroDays`.
+ */
+export function dailyNetByDow(rows: DayRow[], party: DayRow[], q: Q): { all: BoxStat; byDow: (BoxStat & { dow: number })[]; days: number; zeroDays: number } {
+  const ms = new Set(q.months), st = new Set(q.stores);
+  const inQ = (r: DayRow) => st.has(r.store) && ms.has(r.date.slice(0, 7));
+  const tot = new Map<string, number>(), pty = new Map<string, number>();
+  for (const r of rows) if (inQ(r)) tot.set(r.date, (tot.get(r.date) ?? 0) + r.net);
+  for (const r of party) if (inQ(r)) pty.set(r.date, (pty.get(r.date) ?? 0) + r.net);
+  const seg = q.seg ?? 'ALL';
+  const vals = Array.from({ length: 7 }, () => [] as number[]), every: number[] = [];
+  let zeroDays = 0;
+  for (const [date, net] of tot) {
+    const p = pty.get(date) ?? 0;
+    if (seg === 'party' && !p) { zeroDays++; continue; }
+    const v = seg === 'party' ? p : seg === 'solo' ? net - p : net;
+    const [y, m, d] = date.split('-').map(Number);
+    const dow = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+    vals[dow].push(v); every.push(v);
+  }
+  return { all: arrayBox(every), byDow: vals.map((v, dow) => ({ dow, ...arrayBox(v) })), days: every.length, zeroDays };
+}
+
 /* ───────────────────────── Net / bàn / ngày ───────────────────────── */
 /** Net tại chỗ ÷ Σ(số bàn × số ngày có dữ liệu) của từng cửa hàng × tháng. */
 export function netPerTableDay(B: M3Bundle, q: Q, store?: string) {
