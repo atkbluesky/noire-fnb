@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { FilterProvider, useFilters } from './context/FilterContext';
 import { Sidebar } from './components/layout/Sidebar';
 import { TopHeader } from './components/layout/TopHeader';
@@ -6,6 +6,8 @@ import { FilterBar } from './components/layout/FilterBar';
 import { CommandPalette } from './components/layout/CommandPalette';
 import { FeedbackWidget } from './components/common/FeedbackWidget';
 import { adsMonths } from './views/ads/adsModel';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { isPrivateLoaded, viewDataParts } from './data/private';
 
 /* Mỗi màn hình là một chunk riêng — trước đây cả 14 màn (kèm toàn bộ ECharts
    và bảng dữ liệu của chúng) nằm chung một file 537 KB phải tải xong mới vẽ
@@ -29,6 +31,8 @@ const ReservationView = lazy(() => import('./views/ReservationView').then(m => (
 const InsightsView = lazy(() => import('./views/InsightsView').then(m => ({ default: m.InsightsView })));
 const DataWarehouseView = lazy(() => import('./views/DataWarehouseView').then(m => ({ default: m.DataWarehouseView })));
 const SystemMapView = lazy(() => import('./views/SystemMapView').then(m => ({ default: m.SystemMapView })));
+const LoginView = lazy(() => import('./views/LoginView').then(m => ({ default: m.LoginView })));
+const AdminUsersView = lazy(() => import('./views/AdminUsersView').then(m => ({ default: m.AdminUsersView })));
 
 const ViewFallback: React.FC = () => (
   <div className="flex items-center justify-center p-16 text-xs text-brand-muted">
@@ -38,13 +42,46 @@ const ViewFallback: React.FC = () => (
 );
 
 const DashboardContent: React.FC = () => {
-  const { activeView } = useFilters();
+  const { activeView, setActiveView } = useFilters();
+  const { ready, canMkt, isOwner, ensureData } = useAuth();
+  const [dataError, setDataError] = useState<string | null>(null);
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [activeView]);
 
+  /* A1 · Màn Khối II / III (và D1, D2) cần quyền `mkt`; A1 chỉ Owner. Không đủ quyền → âm thầm
+     về M0, không báo "bị chặn" để khách không biết các màn đó tồn tại. */
+  const parts = viewDataParts(activeView);
+  const isPrivate = parts.length > 0;
+  const blocked = ready && ((isPrivate && !canMkt) || (activeView === 'a1' && !isOwner));
+  useEffect(() => {
+    if (blocked) setActiveView('m0');
+  }, [blocked, setActiveView]);
+
+  /* Có quyền → tải phần dữ liệu riêng màn đó cần TRƯỚC khi nạp view (view đọc MKT_DATA ngay lúc import). */
+  const partsKey = parts.join(',');
+  useEffect(() => {
+    setDataError(null);
+    if (!ready || !canMkt || !partsKey) return;
+    ensureData(partsKey.split(',') as typeof parts).catch((e: Error) => setDataError(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, canMkt, partsKey, ensureData]);
+  const dataReady = !isPrivate || (canMkt && parts.every(isPrivateLoaded));
+
   const renderView = () => {
+    if (activeView === 'login') return <LoginView />;
+    if (activeView === 'a1') return isOwner ? <AdminUsersView /> : <ViewFallback />;
+    if (!ready || blocked) return <ViewFallback />;
+    if (isPrivate && dataError) {
+      return (
+        <div className="p-10 text-center text-xs text-brand-muted">
+          Không tải được dữ liệu ({dataError}).{' '}
+          <button className="text-brand-gold underline" onClick={() => setActiveView('login')}>Đăng nhập lại</button>
+        </div>
+      );
+    }
+    if (!dataReady) return <ViewFallback />;
     switch (activeView) {
       case 'd1':
         return <DataWarehouseView />;
@@ -91,7 +128,7 @@ const DashboardContent: React.FC = () => {
   };
 
   // Determine whether to show the filter bar and its options
-  const showFilterBar = !['d1', 'd2', 'm81', 'm62'].includes(activeView);
+  const showFilterBar = !['d1', 'd2', 'm81', 'm62', 'login', 'a1'].includes(activeView) && dataReady && !blocked;
   const showScopeFilter = ['m0', 'm1', 'm2', 'm3', 'r1'].includes(activeView);
   const showPerDayFilter = ['m0', 'm1', 'r1'].includes(activeView);
 
@@ -152,9 +189,11 @@ const DashboardContent: React.FC = () => {
 
 export function App() {
   return (
-    <FilterProvider>
-      <DashboardContent />
-    </FilterProvider>
+    <AuthProvider>
+      <FilterProvider>
+        <DashboardContent />
+      </FilterProvider>
+    </AuthProvider>
   );
 }
 

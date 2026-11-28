@@ -20,7 +20,10 @@ import { Card } from '../components/common/Card';
 import { EChartWrapper } from '../components/charts/EChartWrapper';
 import { formatVND, formatPercent } from '../utils/formatters';
 import type { EChartsOption } from 'echarts';
-import Q4 from '../data/budget_q4.json';
+import { PRIVATE_JSON } from '../data/private';
+/* A1: budget_q4.json lấy qua /api/hub/data (đã nạp trước khi M4 mở) — chỉ mượn KIỂU của file. */
+type Q4File = typeof import('../data/budget_q4.json');
+const Q4 = PRIVATE_JSON.budget_q4 as Q4File;
 import { sum, dmy, monthEnd, yesterdayIct, PvA, TH, TD, HEAD, TOTAL_ROW } from './budgetShared';
 
 const MONTH_LABEL: Record<string, string> = { '2026-10': 'Tháng 10', '2026-11': 'Tháng 11', '2026-12': 'Tháng 12' };
