@@ -83,7 +83,7 @@ export const CRMView: React.FC = () => {
     return filteredMM.filter(r => (r.member ?? 0) > 0).map(r => {
       const tg = CT.find(t => t.month === r.month && t.kpi === 'member')?.target ?? null;
       return { ...r, target: tg, achv: tg ? r.member / tg : null };
-    }).sort((a, b) => String(a.month).localeCompare(String(b.month)));
+    }).sort((a, b) => String(b.month).localeCompare(String(a.month)));   // mới nhất lên đầu — bảng 7 dòng/trang, xếp cũ→mới thì tháng gần nhất rơi sang trang 2
   }, [filteredMM, CT]);
 
   const memberColumns: Column<typeof memberRows[0]>[] = [
@@ -123,7 +123,7 @@ export const CRMView: React.FC = () => {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card
           title="Phễu Voucher — Phát Ra So Với Dùng Thật"
-          description="Nhật ký voucher iPOS (S11): 11 chiến dịch đã xuất log, luỹ kế 06/2025 → 10/09/2026. Khác báo cáo voucher CRM iPOS ở khối trên (theo tháng, mọi loại voucher)."
+          description="Nhật ký voucher iPOS (S11): 11 chiến dịch đã xuất log, luỹ kế 06/2025 → 30/11/2026. Khác báo cáo voucher CRM iPOS ở khối trên (theo tháng, mọi loại voucher)."
           chip={`REDEEM ${formatPercent(VS.rate ?? 0)}`}
           chipColor={
             (VS.rate ?? 0) >= 0.5

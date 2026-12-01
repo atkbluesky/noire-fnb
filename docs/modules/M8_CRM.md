@@ -195,3 +195,39 @@ Dựng thành `CRM khách hàng T11.2026.xlsx` theo **bố cục T9** (4 sheet `
 - Phụ lục trong file (bộ đọc bỏ qua): voucher theo 72 chương trình · So sánh nhóm khách (không quay lại 7/14/30/90/180 ngày, giới tính/tuổi/chi tiêu theo nhóm) · Phản hồi (1 đánh giá 5★ SKC).
 - Giao dịch theo hạng (Σ 3.811) **khác** lượt chi tiêu (1.708) — số iPOS trả như vậy, giữ nguyên, không so trực tiếp.
 - Dựng: `python tools/build_month.py 2026-11 --parts=member,crm` rồi `node scripts/build-data.mjs` (chốt QA giữ 16/18 — #8, #10 đỏ từ trước).
+
+### 8e. Hai khung dưới — vì sao không thấy T10/T11 (01/12/2026)
+
+- **Member đăng ký mới so với KPI** (`member_month` · `crm_target`): số T10 = 880 / KPI 1.800 và T11 = 749 / KPI 2.000 đã có,
+  nhưng bảng xếp tháng cũ → mới, 7 dòng/trang nên T10–T11 nằm ở trang 2. **Sửa:** `CRMView.tsx` xếp tháng **mới nhất lên đầu**.
+- **Phễu voucher — phát ra so với dùng thật** (`voucher_month` · `voucher_stat`): nguồn là **nhật ký voucher S11**
+  (`04_CRM/01_Voucher_iPOS/exportVoucherLogOfCampaign_*`), lần xuất cuối **tới 10/09/2026** → dữ liệu dừng ở T9 (T9 chỉ 10 ngày).
+  Không phải lỗi code. Số voucher theo tháng của báo cáo CRM iPOS (khối trên, §8d) **khác phạm vi** — không ghép vào phễu.
+  → **Đã nạp lại tới 30/11/2026** — xem §8f.
+
+### 8f. Nạp lại nhật ký voucher S11 tới 30/11/2026 (01/12/2026)
+
+**Cách lấy:** nút *Xuất file* ở crm.ipos.vn › Quản lý e-voucher › *Xem danh sách mã* chỉ **gửi file qua email**. Vì vậy lần này
+lấy thẳng API của chính trang đó (`/marketing/get-voucher-of-campaign`, ngày tạo 01/01/2025 → 01/12/2026, đủ mọi trang) cho
+**đúng 11 chiến dịch cũ**. Từ đó dựng lại 11 file `exportVoucherLogOfCampaign_<id>_ từ … đến 01-12-2026-<tên>.xlsx`, cùng sheet
+`VOUCHER_OF_CAMPAIGN` và cùng cột với bản email. **Bỏ trống** `Người nhận` · `Người sử dụng` · `Nội dung tin nhắn`
+(số điện thoại; phễu không dùng). Bản cũ (tới 10/09 và 07/08) dời sang `L0_input/_GOC_iPOS/04_CRM/01_Voucher_iPOS/xuat_truoc_2026-12-01/`.
+
+**Chữ `Trạng thái`** (trang web tự tính, API chỉ trả mã số) — luật đối chiếu khớp **3.951/3.951** mã của bản cũ:
+
+| API | Trạng thái |
+|---|---|
+| `status 2` + `has_sale_manager 1` | Đã sử dụng *(phễu chỉ đếm dòng này)* |
+| `status 2` + `has_sale_manager 0` | Tạm khóa |
+| `status 3` / `4` | Hết hạn nếu `date_end` < lúc lấy, ngược lại Chưa sử dụng |
+
+**Kết quả:** 6.185 mã (cũ 3.951) · **3.167 đã dùng** (cũ 2.521) · redeem 51,2%. Lượt dùng theo tháng: T8 317 · T9 292 · **T10 238 · T11 195**.
+Đối chiếu: T11 = 195 **trùng khớp** tổng 11 chiến dịch này trong báo cáo Voucher CRM iPOS T11 (§8d). Chốt QA #11 voucher ↔ hoá đơn
+**2.272/2.293 = 99,1%** (phạm vi T1–T11/2026).
+
+- `export_derived.py` sinh thêm `monthly/2026-12.xlsx` chỉ chứa 1 lượt voucher ngày 01/12 → **bỏ**, vì T12 chưa có POS (để lại sẽ thành một tháng chỉ có voucher).
+  Lần chạy `CAP_NHAT.bat` sau sẽ sinh lại file này — bình thường khi đã có POS T12.
+- Bản commit chỉ thay `voucher_month` · `voucher_join` (monthly T8–T11) và `voucher_prog` + các dòng `voucher_stat` / `voucher_join` của `_stats`
+  (`02_snapshot.xlsx`). Không kèm `gads_kw_stat` và các sheet ads của M5 đang làm dở.
+- Mô tả khung phễu trong `CRMView.tsx` đổi “→ 10/09/2026” thành “→ 30/11/2026”.
+- Các chương trình mới ngoài 11 chiến dịch (72 chương trình trong báo cáo T11) **chưa** đưa vào phễu — muốn thêm thì lấy log thêm chiến dịch.
