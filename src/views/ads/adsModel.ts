@@ -9,6 +9,7 @@
  *   · ACR chỉ tính trên tháng TRỌN KỲ (M5 §2 · M5_1 §3b).
  */
 import { HUB_DATA, MKT_DATA } from '../../data';
+import { PRIVATE_JSON } from '../../data/private';
 import type {
   AdsAdditive, AdsSegment, AdsSegmentMonthly, AdsDashboardResponse,
 } from '../../types/ads';
@@ -219,6 +220,48 @@ export function planRows(): PlanRow[] {
 
 export const planMonths = (): string[] =>
   [...new Set(planRows().flatMap(r => Object.keys(r.byMonth)))].sort();
+
+/**
+ * Kế hoạch Q4 lấy từ `budget_q4.json` (file phân bổ Q4 — cùng nguồn M4), hạng mục Digital Ads
+ * theo brand × tháng: Meta Promo + Google = ăn tại chỗ; Booking Tiệc = tiệc (chạy trên Meta).
+ * File Q4 không có Zalo Ads và không có CRM.
+ */
+function planRowsQ4(): PlanRow[] {
+  const f = PRIVATE_JSON.budget_q4 as
+    | { brandMonth?: Array<{ month: string; meta?: number; google?: number; booking?: number }> }
+    | undefined;
+  const bm = f?.brandMonth ?? [];
+  if (!bm.length) return [];
+  const row = (channel: PlanRow['channel'], line: PlanLine, k: 'meta' | 'google' | 'booking'): PlanRow => {
+    const byMonth: Record<string, number> = {};
+    for (const r of bm) byMonth[r.month] = (byMonth[r.month] || 0) + (Number(r[k]) || 0);
+    return { channel, line, byMonth, total: Object.values(byMonth).reduce((a, b) => a + b, 0) };
+  };
+  return [row('Meta Ads', 'dinein', 'meta'), row('Meta Ads', 'tiec', 'booking'), row('Google Ads', 'dinein', 'google')];
+}
+
+export interface QuarterPlan {
+  /** Nhãn quý, vd. "Q4/2026". */
+  label: string;
+  /** 3 tháng của quý ("YYYY-MM"). */
+  months: string[];
+  /** Kế hoạch theo kênh × mảng. Rỗng = chưa có file ngân sách cho quý này. */
+  rows: PlanRow[];
+  /** File ngân sách đã dùng — để chú thích đúng nguồn. */
+  source: 'q3' | 'q4' | null;
+}
+
+/** Quý chứa `month` + kế hoạch của quý đó (file nào phủ tháng của quý thì dùng file đó). */
+export function quarterPlan(month: string): QuarterPlan {
+  const y = month.slice(0, 4);
+  const q = Math.floor((Number(month.slice(5, 7)) - 1) / 3) + 1;
+  const months = [1, 2, 3].map(i => `${y}-${String((q - 1) * 3 + i).padStart(2, '0')}`);
+  const covers = (rows: PlanRow[]) => rows.some(r => months.some(m => (r.byMonth[m] || 0) > 0));
+  const q3 = planRows();
+  const q4 = planRowsQ4();
+  const [rows, source] = covers(q3) ? [q3, 'q3' as const] : covers(q4) ? [q4, 'q4' as const] : [[], null];
+  return { label: `Q${q}/${y}`, months, rows, source };
+}
 
 /**
  * Kế hoạch LŨY KẾ tới hết cửa sổ: tháng đã qua tính đủ, tháng đang chạy chia theo số

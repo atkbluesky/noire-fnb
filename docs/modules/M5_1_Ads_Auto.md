@@ -1061,8 +1061,8 @@ Khối nào không trả lời được câu gì thì không có mặt. *(Cập 
 | Chi media theo tháng × mảng | Tiền dồn vào mảng nào, dịch chuyển ra sao? | cột chồng, tô vùng kỳ đang xem |
 | Tỷ trọng kênh | Meta/Google chia ngân sách thế nào? | vòng, % ở chú giải |
 | ACR theo tháng | Tháng nào vượt trần? | đường + vạch mục tiêu |
-| Kế hoạch vs thực chi từng tháng Q3 | Tháng nào chi lệch? | cột đôi, nhãn % đạt |
-| Giải ngân Q3 | Tiền có nằm im so với kế hoạch đã tới hạn? | bảng, trạng thái màu |
+| Kế hoạch vs thực chi từng tháng của quý | Tháng nào chi lệch? | cột đôi, nhãn % đạt |
+| Giải ngân theo quý (Q3 / Q4…) | Tiền có nằm im so với kế hoạch đã tới hạn? | bảng, trạng thái màu |
 | Chi Meta + kết quả theo ngày/tuần | Tiền đổ ngày nào, ngày đó có ra hội thoại? | **hai** biểu đồ xếp dọc |
 | Phễu Meta | Rơi ở bước nào: không bấm, hay bấm mà không nhắn? | các bước + tỉ lệ chuyển |
 | Chi phí / tin nhắn theo mảng | Mảng nào mua hội thoại rẻ/đắt? | cột ngang + bảng |
@@ -1105,7 +1105,12 @@ Mọi tỉ lệ tính **từ tổng**. API chỉ trả số cộng được.
 - **Kỳ trước** = cùng **số ngày**, liền trước — không lấy "tháng trước" vì T9 mới 27 ngày so với T8 đủ 31 ngày là so lệch.
 - **Google chỉ có theo tháng** (Excel T7–T8). Nên bộ chọn kỳ vẫn là **tháng**, không phải ngày tự do như prompt đề xuất —
   chọn ngày tự do thì phần Google bị cắt sai. Khi Google API nối xong mới mở chọn theo ngày.
-- **Giải ngân Q3 độc lập với kỳ đang xem** — đó là câu hỏi kiểm soát ngân sách quý. Mỗi kênh so tới ngày **nó có số**.
+- **Giải ngân theo QUÝ của kỳ đang xem** (sửa 01/12/2026 — trước đó luôn hiện Q3 dù chọn T10). Quý = quý chứa **tháng cuối kỳ**;
+  lũy kế từ đầu quý tới **cuối kỳ đang xem**, hoặc tới ngày kênh đã đồng bộ nếu sớm hơn (kỳ T10/2026 → Q4, so tới 31/10).
+  Kế hoạch (`quarterPlan()` trong `adsModel.ts`): Q3 từ `budget.channel` (dòng Brand MKT + Chạy Tiệc); Q4 từ `budget_q4.json`
+  hạng mục Digital Ads (cùng nguồn M4) — Meta Promo + Google = ăn tại chỗ, Booking Tiệc = tiệc (Meta). File Q4 không có Zalo và
+  không có dòng Google · Tiệc — có chi Google tiệc thì hiện dòng *ngoài kế hoạch* và vẫn cộng vào tổng thực chi.
+  Quý chưa có file ngân sách → khung báo "Chưa có file ngân sách Qx". Biểu đồ *Kế hoạch vs thực chi từng tháng* đi theo cùng quý.
 
 ### 9.6 Lệch so với prompt — có chủ ý
 

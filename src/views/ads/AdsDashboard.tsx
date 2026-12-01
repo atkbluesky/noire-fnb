@@ -27,8 +27,8 @@ import type { AdsCampaignRow, AdsDashboardResponse, AdsSegment } from '../../typ
 import {
   ACCENT, PLAN_GRAY, PLATFORM_COLOR, SEGMENTS, SEGMENT_LABEL, SEGMENT_SHORT, STATUS_TEXT,
   acrStatus, acrTarget, addEff, addUp, costDelta, effRatios, frequencyStatus, googleMonthly, mediaSpend,
-  monthEnd, monthSegmentSpend, netByMonth, pacingStatus, pageColor, planMonths, planRows,
-  planToDate, ratios, revenuePartial, segmentColor, volumeDelta, type PeriodDelta, type Status,
+  monthEnd, monthSegmentSpend, netByMonth, pacingStatus, pageColor, planToDate, quarterPlan,
+  ratios, revenuePartial, segmentColor, volumeDelta, type PeriodDelta, type PlanLine, type PlanRow, type Status,
 } from './adsModel';
 
 type SegFilter = 'ALL' | AdsSegment;
@@ -189,30 +189,38 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
   const blended = useMemo(() => blend(meta, google), [meta, google]);
   const blendedCmp = useMemo(() => blend(metaCmp, google.cmp), [metaCmp, google]);
 
-  /* Giải ngân Q3 — độc lập với kỳ đang xem: đây là câu hỏi kiểm soát ngân sách QUÝ. */
+  /* Giải ngân theo QUÝ của kỳ đang xem — quý chứa tháng cuối kỳ, lũy kế từ đầu quý tới cuối kỳ
+     (hoặc tới ngày đã đồng bộ nếu sớm hơn). Kỳ T10/2026 → Q4, so tới 31/10. */
   const pacing = useMemo(() => {
-    const q3 = planMonths();
-    const plans = planRows();
-    const metaThrough = api.syncedThrough;
+    const qp = quarterPlan(windowEnd.slice(0, 7));
+    const cap = (d: string | null) => (d && d < windowEnd ? d : d ? windowEnd : null);
     const gMonths = googleRows.map(g => g.month).sort();
-    const googleThrough = googleApi ? googleApi.syncedThrough : gMonths.length ? monthEnd(gMonths[gMonths.length - 1]) : null;
-    const metaActual = (line: 'dinein' | 'tiec') => api.segmentMonthly
-      .filter(r => q3.includes(r.month) && (line === 'tiec' ? r.segment === 'TIEC' : ['NCB', 'NDC', 'NJFB', 'KHAC'].includes(r.segment)))
+    const metaThrough = cap(api.syncedThrough);
+    const googleThrough = cap(googleApi ? googleApi.syncedThrough : gMonths.length ? monthEnd(gMonths[gMonths.length - 1]) : null);
+    const inQ = (m: string, through: string | null) => qp.months.includes(m) && !!through && `${m}-01` <= through;
+    const metaActual = (line: PlanLine) => api.segmentMonthly
+      .filter(r => inQ(r.month, metaThrough) && (line === 'tiec' ? r.segment === 'TIEC' : ['NCB', 'NDC', 'NJFB', 'KHAC'].includes(r.segment)))
       .reduce((a, r) => a + r.spend, 0);
-    const googleActual = (line: 'dinein' | 'tiec') => googleRows
-      .filter(g => q3.includes(g.month) && (line === 'tiec' ? g.brand === 'TIEC' : g.brand !== 'TIEC'))
+    const googleActual = (line: PlanLine) => googleRows
+      .filter(g => inQ(g.month, googleThrough) && (line === 'tiec' ? g.brand === 'TIEC' : g.brand !== 'TIEC'))
       .reduce((a, g) => a + g.spend, 0);
+
+    /* File Q4 không có dòng Google · Tiệc — có chi thì hiện dòng "ngoài kế hoạch" để tổng không giấu tiền. */
+    const plans: PlanRow[] = [...qp.rows];
+    if (qp.rows.length && !plans.some(p => p.channel === 'Google Ads' && p.line === 'tiec') && googleActual('tiec') > 0) {
+      plans.push({ channel: 'Google Ads', line: 'tiec', byMonth: {}, total: 0 });
+    }
 
     const rows = plans.map(p => {
       const through = p.channel === 'Meta Ads' ? metaThrough : p.channel === 'Google Ads' ? googleThrough : null;
       const actual = p.channel === 'Meta Ads' ? metaActual(p.line) : p.channel === 'Google Ads' ? googleActual(p.line) : null;
-      const planTD = through ? planToDate(p.byMonth, q3, through) : null;
+      const planTD = through ? planToDate(p.byMonth, qp.months, through) : null;
       const ratio = actual != null && planTD ? actual / planTD : null;
       return {
         key: `${p.channel}-${p.line}`,
         channel: p.channel.replace(' Ads', ''),
         line: p.line === 'tiec' ? 'Tiệc' : 'Ăn tại chỗ',
-        planQ3: p.total, planTD, actual, ratio, through,
+        planQ: p.total, planTD, actual, ratio, through, unplanned: p.total === 0,
         status: actual == null ? 'neutral' as Status : pacingStatus(ratio),
       };
     });
@@ -220,13 +228,14 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
     const tPlanTD = tracked.reduce((a, r) => a + (r.planTD || 0), 0);
     const tActual = tracked.reduce((a, r) => a + (r.actual || 0), 0);
     return {
+      ...qp,
+      planRows: plans,
       rows,
-      q3,
-      planQ3: rows.reduce((a, r) => a + r.planQ3, 0),
+      planQ: rows.reduce((a, r) => a + r.planQ, 0),
       tPlanTD, tActual,
       tRatio: tPlanTD ? tActual / tPlanTD : null,
     };
-  }, [api, googleRows]);
+  }, [api, googleRows, googleApi, windowEnd]);
 
   /* Biểu đồ A — chi media theo tháng × mảng (Meta + Google), tô vùng kỳ đang xem. */
   const optSpendMonth = useMemo<EChartsOption>(() => {
@@ -314,8 +323,8 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
 
   /* Biểu đồ C — kế hoạch vs thực chi từng tháng Q3. */
   const optPlanMonth = useMemo<EChartsOption>(() => {
-    const q3 = pacing.q3;
-    const plans = planRows().filter(p => p.channel !== 'Zalo Ads' && (seg === 'TIEC' ? p.line === 'tiec' : seg === 'ALL' ? true : p.line === 'dinein'));
+    const q3 = pacing.months;
+    const plans = pacing.planRows.filter(p => p.channel !== 'Zalo Ads' && (seg === 'TIEC' ? p.line === 'tiec' : seg === 'ALL' ? true : p.line === 'dinein'));
     const planBy = q3.map(m => plans.reduce((a, p) => a + (p.byMonth[m] || 0), 0));
     const actualBy = q3.map(m => {
       const r = monthly.find(x => x.month === m);
@@ -680,26 +689,29 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
             vì doanh thu tiệc không có ở mẫu số.
           </p>
         </Card>
-        <Card title="Kế hoạch vs thực chi · từng tháng Q3"
+        <Card title={`Kế hoạch vs thực chi · từng tháng ${pacing.label}`}
           description={seg === 'TIEC' ? 'Ngân sách "Chạy Tiệc" có được giải ngân đúng nhịp?' : 'Tháng nào chi lệch kế hoạch? Nhãn = % đạt kế hoạch tháng.'}
           chip="PACING">
           <EChartWrapper option={optPlanMonth} height={250} />
           <p className="mt-1 text-[11px] text-brand-faint">
-            {brandOnly ? 'File ngân sách không chia kế hoạch theo brand × tháng — đang so TOÀN BỘ phần ăn tại chỗ. ' : ''}
+            {brandOnly ? 'Đang so TOÀN BỘ phần ăn tại chỗ, chưa tách theo brand. ' : ''}
             Meta tới {api.syncedThrough ? dmy(api.syncedThrough) : '—'}; Google: {googleLabel}{googleApi?.syncedThrough ? ` tới ${dmy(googleApi.syncedThrough)}` : ''}.
           </p>
         </Card>
       </div>
 
-      <Card title="Giải ngân Q3 · kế hoạch lũy kế so với thực chi"
-        description="Tiền có đang nằm im so với phần kế hoạch đã tới hạn không? Ngưỡng lành mạnh 95–105%."
-        chip="Q3/2026" hero>
+      <Card title={`Giải ngân ${pacing.label} · kế hoạch lũy kế so với thực chi`}
+        description={`Từ đầu ${pacing.label} tới ${dmy(windowEnd)} (cuối kỳ đang xem) — tiền có nằm im so với phần kế hoạch đã tới hạn? Ngưỡng lành mạnh 95–105%.`}
+        chip={pacing.label} hero>
+        {pacing.rows.length === 0 ? (
+          <Empty text={`Chưa có file ngân sách ${pacing.label} — không tính được giải ngân.`} />
+        ) : (
         <div className="overflow-x-auto rounded-lg border border-brand-border">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-brand-border bg-brand-surface text-[10px] font-bold uppercase tracking-wider text-brand-muted">
                 <th className="p-2.5">Kênh</th><th className="p-2.5">Mảng</th>
-                <th className="p-2.5 text-right">Kế hoạch Q3</th><th className="p-2.5 text-right">Kế hoạch lũy kế</th>
+                <th className="p-2.5 text-right">Kế hoạch {pacing.label}</th><th className="p-2.5 text-right">Kế hoạch lũy kế</th>
                 <th className="p-2.5 text-right">Thực chi</th><th className="p-2.5 text-right">Đạt</th><th className="p-2.5">Số tới ngày</th>
               </tr>
             </thead>
@@ -708,8 +720,8 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
                 <tr key={r.key}>
                   <td className="p-2.5 font-sans font-bold text-brand-text">{r.channel}</td>
                   <td className="p-2.5 font-sans text-brand-muted">{r.line}</td>
-                  <td className="p-2.5 text-right text-brand-muted">{formatVND(r.planQ3)}</td>
-                  <td className="p-2.5 text-right">{r.planTD == null ? '—' : formatVND(r.planTD)}</td>
+                  <td className="p-2.5 text-right text-brand-muted">{r.unplanned ? <span className="font-sans text-[11px]">ngoài kế hoạch</span> : formatVND(r.planQ)}</td>
+                  <td className="p-2.5 text-right">{r.planTD == null || r.unplanned ? '—' : formatVND(r.planTD)}</td>
                   <td className="p-2.5 text-right font-bold text-brand-goldLight">{r.actual == null ? '—' : formatVND(r.actual)}</td>
                   <td className="p-2.5 text-right">{r.ratio == null ? '—' : <StatusBadge label={formatPercent(r.ratio)} variant={BADGE[r.status]} />}</td>
                   <td className="p-2.5 font-sans text-[11px] text-brand-faint">{r.through ? dmy(r.through) : 'chưa có nguồn số'}</td>
@@ -717,7 +729,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
               ))}
               <tr className="bg-brand-surface/60">
                 <td className="p-2.5 font-sans font-extrabold text-brand-text" colSpan={2}>Tổng (dòng có số)</td>
-                <td className="p-2.5 text-right text-brand-muted">{formatVND(pacing.planQ3)}</td>
+                <td className="p-2.5 text-right text-brand-muted">{formatVND(pacing.planQ)}</td>
                 <td className="p-2.5 text-right">{formatVND(pacing.tPlanTD)}</td>
                 <td className="p-2.5 text-right font-bold text-brand-goldLight">{formatVND(pacing.tActual)}</td>
                 <td className="p-2.5 text-right"><StatusBadge label={pct(pacing.tRatio)} variant={BADGE[pacingStatus(pacing.tRatio)]} /></td>
@@ -726,9 +738,12 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
             </tbody>
           </table>
         </div>
+        )}
         <p className="mt-2 text-[11px] text-brand-faint">
-          Kế hoạch = dòng <i>Brand MKT</i> (ăn tại chỗ) + <i>Extra Budget – Chạy Tiệc</i>. Ngân sách CRM Q3 thuộc M8, không tính ở đây.
-          Tháng đang chạy: kế hoạch chia đều theo ngày. Mỗi kênh so tới ngày <b>nó có số</b>.
+          {pacing.source === 'q4'
+            ? <>Kế hoạch = hạng mục <i>Digital Ads</i> file phân bổ Q4 (cùng nguồn M4): Meta Promo + Google = ăn tại chỗ, Booking Tiệc = tiệc.</>
+            : <>Kế hoạch = dòng <i>Brand MKT</i> (ăn tại chỗ) + <i>Extra Budget – Chạy Tiệc</i>; ngân sách CRM thuộc M8.</>}
+          {' '}Tháng dở dang chia kế hoạch đều theo ngày; mỗi kênh so tới ngày <b>nó có số</b>.
         </p>
       </Card>
 
