@@ -594,6 +594,11 @@
         "why": "BOOKING là NGUỒN khách (đặt bàn trước), không phải kênh phục vụ — 10 HĐ T9–T11/2026 đều có bàn (Lầu 1 · INSIDE), 2,9 khách/HĐ."
       },
       {
+        "raw_re": "^10000239$",
+        "service": "TAI_CHO",
+        "why": "Bảng kê T11/2026 iPOS xuất MÃ nguồn 10000239 thay cho tên (4 HĐ: NJP2249 · NJP2291 · NJP2296 · NBL4288 — báo cáo bán hàng cùng kỳ ghi Nguồn = BOOKING, đều có bàn). Chốt 01/12/2026: tính TẠI CHỖ."
+      },
+      {
         "raw_re": "^mang về$",
         "service": "MANG_VE"
       },
