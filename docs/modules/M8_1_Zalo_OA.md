@@ -78,6 +78,12 @@ export + S26, ẩn hàng chỉ số chat 2 chiều và hiện cảnh báo.
 > - Đổi file `S12` thì `update.py` chỉ dựng phần `oa_follower`, **không** dựng phần `oa` (`_part_map()` ghi đè vì một nguồn nuôi hai phần).
 >   Cho tới khi sửa: chạy thêm `python tools/build_month.py <tháng> --parts=oa` rồi `node scripts/build-data.mjs`, và kiểm tra `oa.days`.
 > - T10/2026 không có file `Giới tính & độ tuổi`, nên khối đó hiện T9 (có ghi nhãn tháng).
+>
+> **Nạp T11/2026 (01/12/2026, đủ 01–30/11):** cả hai bẫy trên vẫn còn — đã đổi tên `Thống kê theo ngày.xls`
+> → `OA Zalo T11.2026.xls` và chạy tay `build_month.py 2026-11 --parts=oa`. Kết quả: `oa.days` = 30 ·
+> Quan tâm 109 · Tin nhắn 127 · Xem trang 181 · Menu 132 · Xem nội dung 49 · tổng follower 901 (30/11) ·
+> giới tính/tuổi T11 có lại (nam 29,3% · nữ 70,7%). File mới `Thống kê phiên chat theo ngày.xls`
+> (số phiên chat · được phản hồi · TG phản hồi đầu tiên) **chưa có bộ đọc** — chưa lên màn hình.
 
 Zalo quy định OA access token hiệu lực 25 giờ; refresh token dùng một lần và được xoay sau
 mỗi lần refresh. Vì vậy token mới được mã hoá AES-256-GCM rồi ghi lại database, không giữ
