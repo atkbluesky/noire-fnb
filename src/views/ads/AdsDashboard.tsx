@@ -632,6 +632,10 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
       <TierHeader n={1} title="Tổng quan quảng cáo trả phí" />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <MetricCard label="Tổng chi media trong kỳ"
+          subLabel={`Meta ${formatVND(meta.cur.spend)} + Google ${formatVND(google.cur.spend)}`}
+          value={formatVND(blended.spend)}
+          customDeltaText={<Delta d={volumeDelta(blendedCmp.spend, blendedCmp.spendPrev)} suffix={cmpLabel} />} />
         <MetricCard variant={acr && acrStatus(acr.value, acr.target) === 'bad' ? 'critical' : 'hero'}
           label={acr ? `ACR · ${formatMonthLabel(acr.month)}` : 'ACR'}
           subLabel={seg === 'TIEC' ? 'Không áp dụng cho tiệc' : 'Chi media ÷ doanh thu thuần · tháng trọn kỳ'}
@@ -647,18 +651,14 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
                 {!brandOnly && <> · ăn tại chỗ {(acr.dinein * 100).toFixed(2)}%</>}
                 {!acr.inWindow && <div className="text-[10px] text-brand-faint">Kỳ đang xem chưa có tháng trọn — lấy tháng gần nhất</div>}
               </span>) : 'Chưa có tháng trọn kỳ'} />
-        <MetricCard label="Tổng chi media trong kỳ"
-          subLabel={`Meta ${formatVND(meta.cur.spend)} + Google ${formatVND(google.cur.spend)}`}
-          value={formatVND(blended.spend)}
-          customDeltaText={<Delta d={volumeDelta(blendedCmp.spend, blendedCmp.spendPrev)} suffix={cmpLabel} />} />
-        <MetricCard label="Tỷ trọng kênh" subLabel="Phần chi của từng nền tảng trong kỳ"
-          value={blended.metaShare == null ? '—' : `${Math.round(blended.metaShare * 100)} / ${Math.round((blended.googleShare ?? 0) * 100)}`}
-          unit="Meta / Google %"
-          customDeltaText={<span>Zalo Ads: <b>0 đ</b> · TikTok: chưa chạy</span>} />
         <MetricCard label="Hành động inbound"
           subLabel="Tin nhắn + lead (Meta) + chuyển đổi (Google)"
           value={formatNumber(blended.actions)}
           customDeltaText={<span>{formatNumber(meta.cur.messages)} tin nhắn · {formatNumber(meta.cur.leads)} lead · {formatNumber(google.cur.conv)} Google</span>} />
+        <MetricCard label="Tỷ trọng kênh" subLabel="Phần chi của từng nền tảng trong kỳ"
+          value={blended.metaShare == null ? '—' : `${Math.round(blended.metaShare * 100)} / ${Math.round((blended.googleShare ?? 0) * 100)}`}
+          unit="Meta / Google %"
+          customDeltaText={<span>Zalo Ads: <b>0 đ</b> · TikTok: chưa chạy</span>} />
         <MetricCard label="Chi phí / hành động" subLabel="Bình quân mọi hành động inbound"
           value={blended.cpa == null ? '—' : vnd(blended.cpa)}
           customDeltaText={<Delta d={costDelta(blendedCmp.cpa, blendedCmp.cpaPrev)} suffix={cmpLabel} />} />
