@@ -53,8 +53,8 @@ const BADGE: Record<Status, 'ok' | 'warning' | 'bad' | 'neutral'> = {
   ok: 'ok', warning: 'warning', bad: 'bad', neutral: 'neutral',
 };
 
-/** Tiêu đề tầng: số tầng · tên · câu hỏi tầng đó trả lời. */
-const TierHeader: React.FC<{ n: number; title: string; question: string; note?: React.ReactNode }> = ({ n, title, question, note }) => (
+/** Tiêu đề tầng: số tầng · tên tầng (question/note tuỳ chọn). */
+const TierHeader: React.FC<{ n: number; title: string; question?: string; note?: React.ReactNode }> = ({ n, title, question, note }) => (
   <div className="pt-2">
     <div className="flex items-baseline gap-2">
       <span className="rounded bg-brand-gold/15 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-brand-gold">
@@ -62,7 +62,7 @@ const TierHeader: React.FC<{ n: number; title: string; question: string; note?: 
       </span>
       <h3 className="text-base font-extrabold text-brand-text font-display">{title}</h3>
     </div>
-    <p className="mt-1 text-xs text-brand-muted"><b className="text-brand-text">Câu hỏi:</b> {question}</p>
+    {question && <p className="mt-1 text-xs text-brand-muted"><b className="text-brand-text">Câu hỏi:</b> {question}</p>}
     {note && <p className="mt-0.5 text-[11px] text-brand-faint">{note}</p>}
   </div>
 );
@@ -620,9 +620,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
       </div>
 
       {/* ════════ TẦNG 1 ════════ */}
-      <TierHeader n={1} title="Tổng quan quảng cáo trả phí"
-        question="Tiền quảng cáo có nằm trong khung cho phép so với doanh thu, và giải ngân có đúng nhịp kế hoạch không?"
-        note={<>Meta theo ngày từ API · Google từ {googleLabel} ({google.monthsWith.length ? google.monthsWith.map(formatMonthLabel).join(', ') : 'không có tháng nào trong kỳ'}) · CẤM ROAS — dùng ACR.</>} />
+      <TierHeader n={1} title="Tổng quan quảng cáo trả phí" />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <MetricCard variant={acr && acrStatus(acr.value, acr.target) === 'bad' ? 'critical' : 'hero'}
@@ -751,9 +749,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
       )}
 
       {/* ════════ TẦNG 2 ════════ */}
-      <TierHeader n={2} title="Meta Ads · bóc tách phễu"
-        question="Mỗi đồng Meta đang mua được bao nhiêu hội thoại và lead, nội dung có kéo được click, tệp có bị bão hoà không?"
-        note="Kỳ chính xác theo ngày. Mũi tên so với kỳ trước cùng số ngày; chi phí giảm = xanh." />
+      <TierHeader n={2} title="Meta Ads · bóc tách phễu" />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         <MetricCard label="Chi Meta" subLabel={`${pct(blended.metaShare)} tổng chi media`} value={formatVND(meta.cur.spend)}
@@ -870,9 +866,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
       </Card>
 
       {/* ════════ TẦNG 3 ════════ */}
-      <TierHeader n={3} title="Google Ads · Performance Max"
-        question="Google bắt được nhu cầu tìm quán ở kênh nào, và mỗi hành động tốn bao nhiêu?"
-        note={`${googleLabel}${googleApi ? " · dữ liệu theo ngày, so với kỳ trước cùng số ngày" : " · dữ liệu theo tháng"}. Chi phí và chuyển đổi theo kênh hiển thị.`} />
+      <TierHeader n={3} title="Google Ads · Performance Max" />
 
       {!googleCovered && <Empty text="Google API chưa đồng bộ đủ kỳ đang chọn; số bên dưới chỉ gồm dữ liệu đã có." />}
       {!googleApi && seg === 'TIEC' ? (
