@@ -12,11 +12,11 @@
  * đúng khoảng ngày. Chạy hai lần liền ra cùng kết quả (QA gate 8).
  */
 import {
-  accountList, getSql, ictDate, json, monthEnd, isMonth, refreshMart, requireCron, shiftDays,
+  accountList, getSql, ictDate, json, monthEnd, isMonth, refreshMart, replaceAdsetDaily, requireCron, shiftDays,
   upsertAccount, upsertCampaignDaily, upsertCampaignDim, upsertNetworkDaily, upsertPeriodReach, upsertSearchTermDaily,
   type AdsEnv, type CampaignDailyRow, type PeriodReachRow, type Sql,
 } from './_shared.js';
-import { fetchAccount, fetchInsights, fetchWindowReach, isMetaConfigured } from './_meta.js';
+import { fetchAccount, fetchAdsetInsights, fetchInsights, fetchWindowReach, isMetaConfigured } from './_meta.js';
 import {
   customerList, fetchCampaignDaily, fetchCustomer, fetchNetworkDaily, fetchSearchTermDaily,
   isGoogleConfigured,
@@ -152,6 +152,16 @@ async function syncMeta(sql: Sql, from: string, to: string, env: AdsEnv): Promis
         throttled = true;
         warnings.push(`meta:act_${accountId}: dừng sớm vì quota ≥90% — cron sau sẽ kéo tiếp`);
         break;
+      }
+
+      // Cấp nhóm quảng cáo (thêm 01/12/2026) — chỉ để M5 tách adset "Quà Tết" khỏi chiến dịch chứa nó.
+      // Lỗi ở đây KHÔNG làm hỏng số chi tiêu cấp chiến dịch vừa ghi — chỉ báo cảnh báo.
+      try {
+        const adsets = await fetchAdsetInsights(accountId, from, to, env);
+        if (adsets.throttled) warnings.push(`meta:act_${accountId}: adset dừng sớm vì quota — chưa ghi, cron sau kéo lại`);
+        else upserted += await replaceAdsetDaily(sql, accountId, from, to, adsets.rows);
+      } catch (error) {
+        warnings.push(`meta:act_${accountId}: không kéo được cấp adset — ${error instanceof Error ? error.message.slice(0, 120) : 'UNKNOWN'}`);
       }
 
       // Reach & tần suất theo cửa sổ — lỗi ở đây KHÔNG làm hỏng số chi tiêu vừa ghi,

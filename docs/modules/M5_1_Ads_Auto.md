@@ -1044,8 +1044,23 @@ Ghi ra để không ai tưởng là bỏ sót.
 | Mảng | Gồm | Mẫu số ACR |
 |---|---|---|
 | **NCB · NDC · NJFB** | chi `funnel = store` của từng brand | `store_month.net` của brand |
-| **Tiệc · NEC** | chi `funnel = booking` — **bất kể chạy trên page nào** | *không áp dụng* — doanh thu tiệc ở M10 |
+| **Tiệc · NEC** | chi `funnel = booking` — **bất kể chạy trên page nào**, đã trừ adset Quà Tết | *không áp dụng* — doanh thu tiệc ở M10 |
+| **Quà Tết** *(thêm 01/12/2026)* | **adset** tên chứa "Quà Tết" (`ads_adset_daily`), tách khỏi chiến dịch chứa nó | *không áp dụng* — như Tiệc: trong ACR toàn hệ thống, ngoài ACR ăn tại chỗ |
 | Tuyển dụng | `funnel = hr` | ngoài mọi con số, chỉ hiện ở khung ghi chú |
+
+**Quà Tết (người vận hành chốt 01/12/2026).** Quà Tết KHÔNG chạy thành chiến dịch riêng mà là nhóm quảng cáo trong
+`NEC | Messages | 2026` (*NEC | Messages | Quà Tết | Image | 17.11.2026* — Excel T11: 772.496 đ · 5 tin nhắn) và trọn chiến dịch
+`NEC | Engagement` (*NEC | Engagement | Quà Tết | 30.11.2026* — 45.046 đ). Cách tách:
+- `008_ads_meta_adset.sql` thêm bảng **`ads_adset_daily`** (Meta `level=adset`, 1 dòng/adset/ngày). Sync ghi cùng lượt với cấp chiến dịch
+  (`fetchAdsetInsights` + `replaceAdsetDaily` — xoá rồi ghi lại cửa sổ, vì Meta không trả dòng adset không phân phối). Lỗi adset chỉ là cảnh báo.
+- **Grain khác** `ads_campaign_daily` — không bao giờ cộng chung. API M5 (`_dashboard.ts`, `SEGMENT_SRC`) cộng mart `ads_daily_segment` với
+  **bút toán chuyển**: dòng ÂM ở mảng gốc của chiến dịch, dòng DƯƠNG ở funnel ảo `gift` → mảng `QUA_TET`. Tổng chi không đổi.
+  Áp cho thẻ, theo ngày, theo tháng, CPTB/CPL (cùng chiến dịch, cùng mục tiêu) và biểu đồ "Chi tiệc theo page" (`tiecByPageNet`).
+- Chiến dịch có ≥ 99,9% chi trong kỳ là adset Quà Tết → bảng chiến dịch xếp mảng Quà Tết; chiến dịch chỉ chứa một phần → ghi chú "gồm … adset Quà Tết".
+- **Mart `ads_daily_segment` và trường `tiecByPage` giữ nguyên** → **M4 (Booking Tiệc Q4) và M10 không đổi số**, vẫn tính Quà Tết trong tiệc.
+  Muốn M4/M10 cũng tách thì làm thành việc riêng của hai cổng đó.
+- Giải ngân quý: file ngân sách không có dòng Quà Tết → hiện dòng *Meta · Quà Tết · ngoài kế hoạch*, vẫn cộng vào tổng thực chi.
+- Mảng Quà Tết chỉ hiện (nút lọc, biểu đồ) khi đã từng có chi. Nhận tên: `qu[aàÀ] t[eếẾ]t`, không phân biệt hoa thường.
 
 **Page NEC mở từ T7/2026** (đo được: chi đầu tiên trên page NEC ngày **15/07/2026**). Trước đó chiến dịch tiệc
 chạy **nhờ page brand**, nhận diện bằng tên (*tiệc · YEP · party · sự kiện…* — luật `guessFunnel`, §2b-bis).
@@ -1076,7 +1091,7 @@ Khối nào không trả lời được câu gì thì không có mặt. *(Cập 
 | Giải ngân theo quý (Q3 / Q4…) | Tiền có nằm im so với kế hoạch đã tới hạn? | bảng, trạng thái màu |
 | Chi Meta + kết quả theo ngày/tuần | Tiền đổ ngày nào, ngày đó có ra hội thoại? | **hai** biểu đồ xếp dọc |
 | Phễu Meta | Rơi ở bước nào: không bấm, hay bấm mà không nhắn? | các bước + tỉ lệ chuyển |
-| Chi phí / tin nhắn theo mảng | Mảng nào mua hội thoại rẻ/đắt? | cột ngang + bảng |
+| Chi phí / tin nhắn theo mảng | Mảng nào mua hội thoại rẻ/đắt? *(không ghi câu hỏi trên màn — bỏ 01/12/2026)* | cột ngang + bảng, chú thích cột |
 | Chi tiệc theo page | Tiệc đã chuyển hẳn sang page NEC chưa? | cột chồng theo page |
 | Bảng chiến dịch | Chiến dịch nào ăn tiền không ra hội thoại, tệp nào đã nóng? | bảng sắp xếp được |
 | Chi phí / chuyển đổi theo kênh hiển thị (Google) | Kênh nào rẻ nhất để kéo khách tới quán? | cột ngang |
@@ -1091,6 +1106,7 @@ Khối nào không trả lời được câu gì thì không có mặt. *(Cập 
 | ACR brand | (Meta mảng brand + Google brand) ÷ doanh thu brand | |
 | **CPTB** | chi chiến dịch **mục tiêu Tin nhắn** ÷ tin nhắn của **chính** chúng | giữ định nghĩa M5 gốc — xem §9.9 lỗi 2 |
 | **CPL** | chi chiến dịch **có phát sinh lead** ÷ số lead | |
+| **Lead** | action `lead` của Meta (= `onsite_conversion.lead_grouped`) — lead ghi nhận **trên Meta** | **Không chỉ form đặt tiệc** (sửa nhãn 01/12/2026): T11 lead nằm cả ở chiến dịch Tin nhắn nhà hàng (NDC 87 · NJFB 87) |
 | Tin nhắn mới | `onsite_conversion.messaging_conversation_started_7d`, **mọi** chiến dịch | T8: **756** (bản Excel cũ: 710 = chỉ chiến dịch mục tiêu Tin nhắn) |
 | Hành động inbound | tin nhắn + lead (Meta) + chuyển đổi (Google) | luôn hiện kèm bóc tách — đây là cộng những hành động khác giá trị |
 | CTR tất cả / CTR link | `clicks` / `link_click` ÷ hiển thị | |
@@ -1142,8 +1158,9 @@ Mọi tỉ lệ tính **từ tổng**. API chỉ trả số cộng được.
 | NDC | `#199e70` | `#1baf7a` |
 | NJFB | `#c98500` | `#eda100` |
 | Tiệc | `#9085e9` | `#4a3aa7` |
+| Quà Tết *(01/12/2026)* | `#2bb3c0` | `#0f8a96` |
 
-Tối: qua 5/5 (CVD ΔE ≥ 8,4 · normal ΔE ≥ 19,8). Sáng: qua 4/5 — xanh ngọc & vàng < 3:1 tương phản
+Tối: qua 5/5 (CVD ΔE ≥ 8,4 · normal ΔE ≥ 19,8). Quà Tết đo riêng (ΔE76 + mô phỏng 3 dạng mù màu): CVD ΔE ≥ 11,8 (tối) / 13,5 (sáng) với 4 sắc mảng, ΔE ≥ 53 với màu nền tảng. Sáng: qua 4/5 — xanh ngọc & vàng < 3:1 tương phản
 → **bắt buộc có bảng số đi kèm**, mọi biểu đồ M5 đều có. Nền tảng: Meta xanh dương, Google hồng — khác hẳn bảng mảng
 vì là thực thể khác. Thực chi = gold hệ thống · kế hoạch/mục tiêu = xám.
 
@@ -1180,6 +1197,16 @@ Lỗi 3–5 thấy nhờ chụp màn hình bằng Chrome headless: khung trình 
 (b) Chrome headless với hồ sơ tạm riêng, rồi xem ảnh.
 
 ### 9.10 Dữ liệu mới nhất
+
+**01/12/2026 — kiểm tra khung "Chi phí / tin nhắn theo mảng" (T11/2026, DB):**
+- **NCB không có CPTB** là đúng: T11 NCB chỉ chạy `NCB | Engagement | 2026` (Tương tác, 7,90 tr) và `NCB - Like Fanpage` (0,91 tr), **không có chiến dịch mục tiêu Tin nhắn**.
+  **11 tin nhắn** = 7 (Engagement) + 4 (Like Fanpage) — tin nhắn phát sinh phụ. Bảng nay ghi "— không chạy Tin nhắn" thay vì "—" trơn.
+- **Chi media theo tháng · theo mảng** = Meta theo mảng (mart `ads_daily_segment`) + Google theo brand, **bỏ Tuyển dụng**. T11: Meta 62.731.847 đ
+  (NCB 8,81 · NDC 21,20 · NJFB 13,73 · Tiệc 18,99 tr) + Google 725.832 đ = 63,46 tr — khớp Excel Meta 62.732.307 đ (lệch 460 đ).
+  Chưa có chi "Chưa gán" (KHAC) ở Meta lẫn Google — nếu xuất hiện, biểu đồ chưa vẽ cột riêng cho nó (tổng thẻ vẫn tính).
+- **Sync adset lần đầu CHƯA chạy được**: token Meta hết hạn 01/12/2026 16:00 (giờ VN) — `META_GRAPH_FAILED:400:190`. Bảng `ads_adset_daily` đã tạo
+  nhưng còn trống → màn M5 chưa tách Quà Tết cho tới khi cấp token mới và chạy `/api/ads/sync?from=2026-11-01&to=2026-11-30&platform=meta`.
+  Logic đã thử trên DB bằng dữ liệu giả trong transaction (rollback): Tiệc T11 18.987.368 → 18.169.826 đ, Quà Tết 817.542 đ, tổng không đổi, `tiecByPage` (M4) không đổi.
 
 Sync lại T1→T9/2026 ngày 28/09/2026: **2.406 dòng**, T1→T8 khớp Excel **0,00%** từng tháng,
 **T9 (01→27/09): 24.777.327đ** — lần đầu có. ACR T9 **chưa hiện** vì doanh thu T9 chưa trọn tháng (luật §3b).

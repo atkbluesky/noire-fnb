@@ -17,19 +17,23 @@ import type {
 /* ─── Mảng ────────────────────────────────────────────────────────────────── */
 
 /** Thứ tự CỐ ĐỊNH — màu đi theo mảng, không theo hạng (dataviz: fixed order). */
-export const SEGMENTS: AdsSegment[] = ['NCB', 'NDC', 'NJFB', 'TIEC'];
+export const SEGMENTS: AdsSegment[] = ['NCB', 'NDC', 'NJFB', 'TIEC', 'QUA_TET'];
+
+/** Mảng KHÔNG bán bữa ăn tại chỗ — đứng ngoài ACR ăn tại chỗ, không có trong kế hoạch "ăn tại chỗ". */
+export const NON_DINEIN: AdsSegment[] = ['TIEC', 'QUA_TET'];
 
 export const SEGMENT_LABEL: Record<AdsSegment, string> = {
   NCB: 'NCB · Café & Bistro',
   NDC: 'NDC · Dining & Café',
   NJFB: 'NJFB · Japanese Fusion',
   TIEC: 'Tiệc · NEC',
+  QUA_TET: 'Quà Tết',
   HR: 'Tuyển dụng',
   KHAC: 'Chưa gán',
 };
 
 export const SEGMENT_SHORT: Record<AdsSegment, string> = {
-  NCB: 'NCB', NDC: 'NDC', NJFB: 'NJFB', TIEC: 'Tiệc', HR: 'HR', KHAC: 'Khác',
+  NCB: 'NCB', NDC: 'NDC', NJFB: 'NJFB', TIEC: 'Tiệc', QUA_TET: 'Quà Tết', HR: 'HR', KHAC: 'Khác',
 };
 
 /**
@@ -40,8 +44,9 @@ export const SEGMENT_SHORT: Record<AdsSegment, string> = {
  * Màu brand gốc (#AE8966/#82846C/#C28B4B) TRƯỢT 4/5 kiểm: NCB↔NDC ΔE 7,2 — mắt
  * thường cũng khó tách — nên KHÔNG dùng cho biểu đồ phân mảng.
  */
-const SEG_DARK: Record<string, string> = { NCB: '#d95926', NDC: '#199e70', NJFB: '#c98500', TIEC: '#9085e9' };
-const SEG_LIGHT: Record<string, string> = { NCB: '#eb6834', NDC: '#1baf7a', NJFB: '#eda100', TIEC: '#4a3aa7' };
+/* QUA_TET (thêm 01/12/2026): xanh ngọc — CVD ΔE ≥ 11,8 với 4 sắc trên, xa màu nền tảng Meta/Google (ΔE ≥ 53). */
+const SEG_DARK: Record<string, string> = { NCB: '#d95926', NDC: '#199e70', NJFB: '#c98500', TIEC: '#9085e9', QUA_TET: '#2bb3c0' };
+const SEG_LIGHT: Record<string, string> = { NCB: '#eb6834', NDC: '#1baf7a', NJFB: '#eda100', TIEC: '#4a3aa7', QUA_TET: '#0f8a96' };
 
 export const segmentColor = (seg: string, dark: boolean): string =>
   (dark ? SEG_DARK : SEG_LIGHT)[seg] ?? (dark ? '#6e6c65' : '#9e9b93');
@@ -184,7 +189,7 @@ export const googleMonths = (): string[] => [...new Set(googleMonthly().map(g =>
 
 /* ─── Kế hoạch ngân sách Q3 ───────────────────────────────────────────────── */
 
-export type PlanLine = 'dinein' | 'tiec';
+export type PlanLine = 'dinein' | 'tiec' | 'qua_tet';
 
 export interface PlanRow {
   channel: 'Meta Ads' | 'Google Ads' | 'Zalo Ads';

@@ -6,6 +6,7 @@
  *
  * Trục phân tách chính là MẢNG (M5_1 §9.1):
  *   funnel `booking` → TIEC (bất kể page) · `hr` → HR · còn lại → brand của page.
+ *   Adset tên "Quà Tết" → QUA_TET (thêm 01/12/2026, xem SEGMENT_SRC).
  */
 import { shiftDays, type Sql } from './_shared.js';
 import { googleDashboard } from './_googleDashboard.js';
@@ -14,6 +15,7 @@ const num = (v: unknown): number => Number(v) || 0;
 
 /** Biểu thức SQL gán MẢNG — một chỗ duy nhất, dùng lại ở mọi truy vấn bên dưới. */
 const SEGMENT_SQL = `case
+  when funnel = 'gift' then 'QUA_TET'
   when funnel = 'booking' then 'TIEC'
   when funnel = 'hr' then 'HR'
   when brand in ('NCB','NDC','NJFB') then brand
@@ -29,6 +31,35 @@ const ADDITIVE_SQL = `
   coalesce(sum(video_views), 0)::float             as video_views,
   coalesce(sum(thruplays), 0)::float               as thruplays,
   coalesce(sum(conversions), 0)::float             as conversions`;
+
+/**
+ * Adset "Quà Tết" (thêm 01/12/2026). Quà Tết chạy thành NHÓM QUẢNG CÁO bên trong chiến dịch tiệc
+ * (`NEC | Messages | 2026`) — ở cấp chiến dịch không tách được, nên lấy từ `ads_adset_daily`.
+ * Bắt cả "Quà Tết" / "QUA TET" / "quà tết".
+ */
+const GIFT_ADSET = `adset_name ~* 'qu[aàÀ][[:space:]]*t[eếẾ]t'`;
+
+/** Cột cộng được của mart, theo đúng thứ tự — dùng cho bút toán chuyển mảng bên dưới. */
+const SEG_COLS = `stat_date, platform, brand, funnel, spend, impressions, clicks, link_clicks,
+  messaging_conversations, leads, video_views, thruplays, conversions`;
+const giftRows = (sign: '-' | '', funnel: string) => `
+  select a.stat_date, a.platform, coalesce(nullif(c.brand, ''), 'Không xác định'), ${funnel},
+         ${sign}a.spend, ${sign}a.impressions, ${sign}a.clicks, ${sign}a.link_clicks,
+         ${sign}a.messaging_conversations, ${sign}a.leads, ${sign}a.video_views, ${sign}a.thruplays, 0::numeric
+    from ads_adset_daily a
+    left join dim_ads_campaign c on c.platform = a.platform and c.campaign_id = a.campaign_id
+   where a.${GIFT_ADSET}`;
+
+/**
+ * Nguồn MẢNG của màn M5 = mart `ads_daily_segment` + bút toán chuyển adset Quà Tết:
+ * dòng ÂM ở mảng gốc của chiến dịch chứa nó, dòng DƯƠNG ở funnel ảo `gift` (→ QUA_TET).
+ * Tổng không đổi. Mart gốc (M4, M10 đang đọc) GIỮ NGUYÊN — tách chỉ xảy ra ở màn M5.
+ */
+const SEGMENT_SRC = `(
+  select ${SEG_COLS} from ads_daily_segment
+  union all ${giftRows('-', "coalesce(c.funnel, 'store')")}
+  union all ${giftRows('', "'gift'")}
+) seg_src`;
 
 type Raw = Record<string, unknown>;
 
@@ -66,14 +97,29 @@ export function previousWindow(start: string, end: string): { start: string; end
  */
 async function efficiency(sql: Sql, start: string, end: string) {
   const seg = sql.unsafe(SEGMENT_SQL);
+  const gift = sql.unsafe(GIFT_ADSET);
+  /* Adset Quà Tết: trừ khỏi mảng gốc của chiến dịch, cộng sang QUA_TET — cùng chiến dịch, cùng mục tiêu. */
   return sql<Raw[]>`
-    with c as (
+    with b as (
       select ${seg} as segment, f.campaign_id, d.objective,
-             sum(f.spend) as spend, sum(f.messaging_conversations) as messages, sum(f.leads) as leads
+             f.spend, f.messaging_conversations as messages, f.leads
         from ads_campaign_daily f
         join dim_ads_campaign d on d.platform = f.platform and d.campaign_id = f.campaign_id
        where f.platform = 'meta' and f.stat_date between ${start}::date and ${end}::date
-       group by 1, 2, 3
+      union all
+      select ${seg}, a.campaign_id, d.objective, -a.spend, -a.messaging_conversations, -a.leads
+        from ads_adset_daily a
+        join dim_ads_campaign d on d.platform = a.platform and d.campaign_id = a.campaign_id
+       where a.platform = 'meta' and a.${gift} and a.stat_date between ${start}::date and ${end}::date
+      union all
+      select 'QUA_TET', a.campaign_id, d.objective, a.spend, a.messaging_conversations, a.leads
+        from ads_adset_daily a
+        join dim_ads_campaign d on d.platform = a.platform and d.campaign_id = a.campaign_id
+       where a.platform = 'meta' and a.${gift} and a.stat_date between ${start}::date and ${end}::date
+    ), c as (
+      select segment, campaign_id, objective,
+             sum(spend) as spend, sum(messages) as messages, sum(leads) as leads
+        from b group by 1, 2, 3
     )
     select segment,
            coalesce(sum(spend)    filter (where objective = 'Tin nhắn'), 0)::float as msg_spend,
@@ -87,21 +133,27 @@ export async function dashboardExtras(sql: Sql, start: string, end: string) {
   const prev = previousWindow(start, end);
   const seg = sql.unsafe(SEGMENT_SQL);
   const add = sql.unsafe(ADDITIVE_SQL);
+  const src = sql.unsafe(SEGMENT_SRC);
+  const gift = sql.unsafe(GIFT_ADSET);
 
   const [effCur, effPrev] = await Promise.all([efficiency(sql, start, end), efficiency(sql, prev.start, prev.end)]);
-  const [cur, before, daily, monthly, tiec, campaigns, reachRows, synced] = await Promise.all([
-    sql<Raw[]>`select ${seg} as segment, ${add} from ads_daily_segment
+  const [cur, before, daily, monthly, tiec, tiecNet, campaigns, reachRows, synced] = await Promise.all([
+    sql<Raw[]>`select ${seg} as segment, ${add} from ${src}
       where platform = 'meta' and stat_date between ${start}::date and ${end}::date group by 1`,
-    sql<Raw[]>`select ${seg} as segment, ${add} from ads_daily_segment
+    sql<Raw[]>`select ${seg} as segment, ${add} from ${src}
       where platform = 'meta' and stat_date between ${prev.start}::date and ${prev.end}::date group by 1`,
-    sql<Raw[]>`select stat_date::text as date, ${seg} as segment, ${add} from ads_daily_segment
+    sql<Raw[]>`select stat_date::text as date, ${seg} as segment, ${add} from ${src}
       where platform = 'meta' and stat_date between ${start}::date and ${end}::date group by 1, 2 order by 1`,
     // TOÀN BỘ tháng — biểu đồ ACR & kế hoạch cần lịch sử, không cắt theo kỳ đang xem.
     sql<Raw[]>`select to_char(stat_date, 'YYYY-MM') as month, ${seg} as segment, ${add}
-      from ads_daily_segment where platform = 'meta' group by 1, 2 order by 1`,
+      from ${src} where platform = 'meta' group by 1, 2 order by 1`,
     // Chi tiệc theo PAGE chạy: cho thấy dịch chuyển sang page NEC từ T7/2026.
+    // M4 (Q4) cũng đọc trường này — GIỮ đọc mart gốc để số M4 không đổi.
     sql<Raw[]>`select to_char(stat_date, 'YYYY-MM') as month, brand as page, coalesce(sum(spend), 0)::float as spend
       from ads_daily_segment where platform = 'meta' and funnel = 'booking' group by 1, 2 order by 1`,
+    // Bản cho M5: đã trừ adset Quà Tết (thêm 01/12/2026).
+    sql<Raw[]>`select to_char(stat_date, 'YYYY-MM') as month, brand as page, coalesce(sum(spend), 0)::float as spend
+      from ${src} where platform = 'meta' and funnel = 'booking' group by 1, 2 having sum(spend) <> 0 order by 1`,
     sql<Raw[]>`
       with f as (
         select f.platform, f.campaign_id, ${add}
@@ -113,12 +165,19 @@ export async function dashboardExtras(sql: Sql, start: string, end: string) {
         select entity_id, reach, frequency from ads_period_reach
          where platform = 'meta' and level = 'campaign' and period_kind = 'month'
            and period_start = date_trunc('month', ${end}::date)::date
+      ), g as (
+        -- Chi adset Quà Tết của từng chiến dịch trong kỳ — chiến dịch chỉ chạy Quà Tết thì xếp mảng QUA_TET.
+        select campaign_id, sum(spend)::float as gift_spend from ads_adset_daily
+         where platform = 'meta' and ${gift} and stat_date between ${start}::date and ${end}::date
+         group by 1
       )
       select f.*, c.campaign_name, c.brand, c.funnel, c.objective, c.mapping_locked,
-             r.reach::float as month_reach, r.frequency::float as month_frequency
+             r.reach::float as month_reach, r.frequency::float as month_frequency,
+             coalesce(g.gift_spend, 0) as gift_spend
         from f
         left join dim_ads_campaign c on c.platform = f.platform and c.campaign_id = f.campaign_id
         left join r on r.entity_id = f.campaign_id
+        left join g on g.campaign_id = f.campaign_id
        order by f.spend desc`,
     sql<Raw[]>`
       (select 'month' as kind, period_start::text as ps, period_end::text as pe,
@@ -135,7 +194,8 @@ export async function dashboardExtras(sql: Sql, start: string, end: string) {
     sql<Raw[]>`select max(window_to)::text as d from ads_sync_run where ok and platform = 'meta'`,
   ]);
 
-  const segments = ['NCB', 'NDC', 'NJFB', 'TIEC', 'HR', 'KHAC'].map(s => ({
+  const SEGS = ['NCB', 'NDC', 'NJFB', 'TIEC', 'QUA_TET', 'HR', 'KHAC'];
+  const segments = SEGS.map(s => ({
     segment: s,
     current: cur.find(r => r.segment === s) ? additive(cur.find(r => r.segment === s)!) : EMPTY,
     previous: before.find(r => r.segment === s) ? additive(before.find(r => r.segment === s)!) : EMPTY,
@@ -163,12 +223,15 @@ export async function dashboardExtras(sql: Sql, start: string, end: string) {
     segmentDaily: daily.map(r => ({ date: String(r.date), segment: String(r.segment), ...additive(r) })),
     segmentMonthly: monthly.map(r => ({ month: String(r.month), segment: String(r.segment), ...additive(r) })),
     tiecByPage: tiec.map(r => ({ month: String(r.month), page: String(r.page), spend: num(r.spend) })),
+    tiecByPageNet: tiecNet.map(r => ({ month: String(r.month), page: String(r.page), spend: num(r.spend) })),
     campaigns: campaigns.map(r => ({
       platform: String(r.platform),
       campaignId: String(r.campaign_id),
       campaignName: String(r.campaign_name ?? r.campaign_id),
       brand: String(r.brand ?? 'Không xác định'),
-      segment: segmentOf(r.funnel, r.brand),
+      // Chiến dịch mà ≥ 99,9% chi trong kỳ là adset Quà Tết (vd. `NEC | Engagement` 30/11) → QUA_TET.
+      segment: num(r.gift_spend) > 0 && num(r.gift_spend) >= num(r.spend) * 0.999 ? 'QUA_TET' : segmentOf(r.funnel, r.brand),
+      giftSpend: num(r.gift_spend),
       objective: String(r.objective ?? 'Khác'),
       locked: Boolean(r.mapping_locked),
       monthReach: r.month_reach == null ? null : num(r.month_reach),
@@ -176,7 +239,7 @@ export async function dashboardExtras(sql: Sql, start: string, end: string) {
       ...additive(r),
     })),
     reach: { month: reachOf('month'), last7d: reachOf('last7d') },
-    efficiency: ['NCB', 'NDC', 'NJFB', 'TIEC', 'HR', 'KHAC'].map(s => {
+    efficiency: SEGS.map(s => {
       const pick = (rows: Raw[]) => {
         const r = rows.find(x => x.segment === s) ?? {};
         return { msgSpend: num(r.msg_spend), msgMessages: num(r.msg_messages), leadSpend: num(r.lead_spend), leads: num(r.leads) };

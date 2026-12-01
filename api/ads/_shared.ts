@@ -336,6 +336,67 @@ export async function upsertCampaignDaily(sql: Sql, rows: CampaignDailyRow[]): P
   return written;
 }
 
+/* ─── Meta cấp NHÓM QUẢNG CÁO (thêm 01/12/2026 — 008_ads_meta_adset.sql) ──────
+   Grain khác ads_campaign_daily: KHÔNG cộng chung. Chỉ dùng để chuyển phần chi của một
+   adset (vd. "Quà Tết") sang mảng khác ở màn M5. */
+
+export interface AdsetDailyRow {
+  campaignId: string;
+  adsetId: string;
+  adsetName: string;
+  accountId: string;
+  statDate: string;
+  spend: number;
+  impressions: number;
+  clicks: number;
+  linkClicks: number;
+  messagingConversations: number;
+  leads: number;
+  videoViews: number;
+  thruplays: number;
+}
+
+/**
+ * Thay TRỌN cửa sổ [from, to] của một tài khoản: xoá rồi ghi lại. Meta không trả dòng
+ * adset không phân phối, nên upsert thuần sẽ để sót dòng cũ đã về 0 — xoá trước là cách
+ * giữ bảng khớp đúng Meta. Chạy lại hai lần ra cùng kết quả.
+ */
+export async function replaceAdsetDaily(
+  sql: Sql, accountId: string, from: string, to: string, rows: AdsetDailyRow[],
+): Promise<number> {
+  await sql`delete from ads_adset_daily
+    where platform = 'meta' and account_id = ${accountId}
+      and stat_date between ${from}::date and ${to}::date`;
+  let written = 0;
+  for (const part of chunked(rows)) {
+    const payload = part.map(r => ({
+      adset_id: r.adsetId, stat_date: r.statDate, campaign_id: r.campaignId, adset_name: r.adsetName,
+      account_id: r.accountId, spend: r.spend, impressions: r.impressions, clicks: r.clicks,
+      link_clicks: r.linkClicks, messaging_conversations: r.messagingConversations, leads: r.leads,
+      video_views: r.videoViews, thruplays: r.thruplays,
+    }));
+    await sql`insert into ads_adset_daily (
+        platform, adset_id, stat_date, campaign_id, adset_name, account_id, spend, impressions,
+        clicks, link_clicks, messaging_conversations, leads, video_views, thruplays, synced_at
+      )
+      select 'meta', t.adset_id, t.stat_date, t.campaign_id, t.adset_name, t.account_id, t.spend,
+             t.impressions, t.clicks, t.link_clicks, t.messaging_conversations, t.leads,
+             t.video_views, t.thruplays, now()
+        from jsonb_to_recordset(${payload as never}::jsonb) as t(
+          adset_id text, stat_date date, campaign_id text, adset_name text, account_id text,
+          spend numeric, impressions bigint, clicks bigint, link_clicks bigint,
+          messaging_conversations bigint, leads bigint, video_views bigint, thruplays bigint)
+      on conflict (platform, adset_id, stat_date) do update set
+        campaign_id = excluded.campaign_id, adset_name = excluded.adset_name,
+        account_id = excluded.account_id, spend = excluded.spend, impressions = excluded.impressions,
+        clicks = excluded.clicks, link_clicks = excluded.link_clicks,
+        messaging_conversations = excluded.messaging_conversations, leads = excluded.leads,
+        video_views = excluded.video_views, thruplays = excluded.thruplays, synced_at = now()`;
+    written += part.length;
+  }
+  return written;
+}
+
 /* ─── Reach & tần suất theo kỳ (M5_1 §2h) ──────────────────────────────────── */
 
 export interface PeriodReachRow {
