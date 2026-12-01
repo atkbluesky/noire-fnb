@@ -9,7 +9,30 @@
 | **Nguồn** | `monthly/YYYY-MM.xlsx` — `social_month` *(bắt buộc)* · `social_post` · `social_target`<br>`02_snapshot.xlsx` — `social_format` |
 | **ETL** | `tools/build_month.py` — `read_facebook_pages()` |
 | **Giai đoạn** | P7.5 |
-| **Trạng thái** | ✅ **4 kênh Fanpage + TikTok · T7 → T10/2026** (T10 cập nhật 05/11/2026) |
+| **Trạng thái** | ✅ **4 kênh Fanpage + TikTok · T7 → T10/2026** · ✅ **T11/2026: đủ 4 fanpage, chưa có TikTok** (cập nhật 01/12/2026) |
+
+> **T11/2026 (01/12/2026): đủ 4 fanpage NCB · NDC · NJFB · NEC — TikTok T11 CHƯA có.**
+> - File: `Facebook_Tong_hop_11_2026.xlsx` (sheet `Tong_hop_thang` 4 dòng NCB · NDC · NJFB · NEC + sheet `Ghi_chu`) và thư mục
+>   `Tháng 11.2026/<BRAND>-T11/` (6 CSV theo ngày, cùng định dạng UTF-16 `sep=,` + file "Hiệu quả nhắn tin").
+> - Số NDC T11: lượt xem 493.667 · **người xem cả tháng 242.897** (cộng ngày 365.565) · tương tác với nội dung 5.324 · click 2.537 ·
+>   truy cập 13.968 · theo dõi 167 · bỏ theo dõi 15 (ròng +152) · liên hệ 601 · bắt đầu trò chuyện 589. ER 2,2%. Follower tồn 01/12/2026 = 4.325 (view vẫn hằng số 4.044).
+> - **Cờ NDC:** Bảng điều khiển chuyên nghiệp hiện cảnh báo "Meta hạn chế Trang" (thấy 01/12/2026). NDC cũng sụt 20–22/11 (1.946 · 828 · 5.094 lượt xem) — trùng ngày với NCB.
+> - Số NJFB T11: lượt xem 210.908 · **người xem cả tháng 75.551** (cộng ngày 127.896) · tương tác với nội dung 2.110 · click 1.232 ·
+>   truy cập 7.413 · theo dõi 121 · bỏ theo dõi 20 (ròng +101) · liên hệ 456 · bắt đầu trò chuyện 458. ER 2,8%. Follower tồn 01/12/2026 = 2.666 (view vẫn hằng số 2.428).
+> - **Cờ NJFB:** cũng có cảnh báo "Meta hạn chế Trang"; sụt 20–22/11 (903 · 648 · 3.158 lượt xem). Cả 3 page sụt cùng 3 ngày → nghi phía Meta / tài khoản quản trị.
+> - Số NEC T11 (`brand = OTHER`): lượt xem 139.351 · **người xem cả tháng 58.251** (cộng ngày 97.309) · tương tác với nội dung 313 · click 1.455 ·
+>   truy cập 4.467 · theo dõi 683 (số cả kỳ; chuỗi ngày cộng ra 700) · bỏ theo dõi 39 (ròng +644) · liên hệ 225 · bắt đầu trò chuyện 224. ER 0,5%. Follower tồn 01/12/2026 = 2.367 (view vẫn hằng số 862).
+> - **Cờ NEC:** lượt theo dõi mới gần như dừng từ 18/11 (0–2/ngày, trước đó 22–74/ngày) — nghi chiến dịch `NEC | LikePage` ngừng hoặc do page bị hạn chế. Cũng có cảnh báo "Meta hạn chế Trang" và sụt 20–22/11 (324 · 62 · 1.308 lượt xem).
+> - **Cả 4 page** đều hiện cảnh báo "Meta hạn chế Trang" ngày 01/12/2026 (NCB chưa kiểm lại trên trang chủ) và đều sụt 20–22/11.
+> - Nguồn: Meta Business Suite › Thông tin chi tiết › Kết quả, kỳ "Tháng trước" = 01–30/11/2026; theo dõi / bỏ theo dõi và tin nhắn lấy ở
+>   Bảng điều khiển chuyên nghiệp (Đối tượng · Nhắn tin) cùng kỳ. CSV được dựng lại từ số liệu biểu đồ trên trang, không phải file "Xuất".
+> - Số NCB T11: lượt xem 362.210 · **người xem cả tháng 176.496** · tương tác với nội dung 5.669 · click liên kết 1.850 · truy cập 10.993 ·
+>   theo dõi 165 · bỏ theo dõi 29 (ròng +136) · liên hệ 192 · bắt đầu trò chuyện 189.
+> - **Reach T11 là số CẢ THÁNG của Meta** (cộng 30 ngày ra 290.408) → so được với T7–T9, **không so trực tiếp với T10** (T10 là số cộng ngày, thổi phồng).
+>   Hệ quả: ER NCB T11 3,2% so với 1,7% T10 phần lớn do đổi mẫu số, không phải tương tác tăng gấp đôi.
+> - Lượt tương tác dùng định nghĩa "Lượt tương tác với nội dung" của Business Suite (5.669 = tổng ngày). Bảng điều khiển chuyên nghiệp ghi 9.514 — định nghĩa rộng hơn, không dùng.
+> - **Cờ nguồn:** 20–22/11 lượt xem gần như mất (874 · 713 · 2.375/ngày) và click liên kết rơi về 0–8/ngày từ 18/11 — cần kiểm tra page / quảng cáo.
+> - Follower tồn 4 page tại 01/12/2026: NCB 8.210 · NDC 4.325 · NJFB 2.666 · NEC 2.367 — hằng số `fbFollowers` trong `SocialView.tsx` (7.946 · 4.044 · 2.428 · 862) đã cũ; loader chưa đọc cột tồn nên chưa thay.
 
 > **T10/2026 (05/11/2026): đủ 4 fanpage + TikTok.**
 > - **Fanpage** — `Facebook_Tong_hop_10_2026.xlsx`: NCB · NDC · NEC · NJFB, lượt xem / tương tác / click / truy cập / theo dõi là tổng 31 ngày CSV Meta Business Suite
