@@ -108,9 +108,11 @@ export interface AdsNotReadyResponse {
  *   TIEC            — booking tiệc/catering (funnel `booking`), BẤT KỂ chạy trên page nào.
  *                     Page NEC mở từ T7/2026; trước đó chạy nhờ page brand, nhận diện
  *                     bằng tên chiến dịch (tiệc · YEP · party · sự kiện…). Xem M5_1 §2b-bis.
+ *   QUA_TET         — Quà Tết (thêm 01/12/2026): adset tên "Quà Tết", tách khỏi chiến dịch chứa nó
+ *                     (đang nằm trong `NEC | Messages | 2026`). Như Tiệc: ngoài ACR ăn tại chỗ.
  *   HR              — tuyển dụng, ngoài ACR.
  */
-export type AdsSegment = 'NCB' | 'NDC' | 'NJFB' | 'TIEC' | 'HR' | 'KHAC';
+export type AdsSegment = 'NCB' | 'NDC' | 'NJFB' | 'TIEC' | 'QUA_TET' | 'HR' | 'KHAC';
 
 /** Số cộng được. Mọi tỉ lệ (CPM, CTR, CPTB…) tính ở view từ các số này — không cộng tỉ lệ. */
 export interface AdsAdditive {
@@ -159,6 +161,8 @@ export interface AdsCampaignRow extends AdsAdditive {
   /** Reach/tần suất của chiến dịch trong THÁNG CUỐI của kỳ đang xem (không cộng được qua tháng). */
   monthReach: number | null;
   monthFrequency: number | null;
+  /** Phần chi của adset Quà Tết trong chiến dịch (đã chuyển sang mảng QUA_TET ở các bảng theo mảng). */
+  giftSpend?: number;
 }
 
 export interface AdsReachWindow {
@@ -177,6 +181,8 @@ export interface AdsDashboardExtras {
   /** TOÀN BỘ các tháng có dữ liệu — cho biểu đồ ACR & kế hoạch, không bị cắt theo kỳ. */
   segmentMonthly: AdsSegmentMonthly[];
   tiecByPage: AdsTiecByPage[];
+  /** Như `tiecByPage` nhưng đã trừ adset Quà Tết (mảng QUA_TET). M5 đọc trường này; M4 đọc bản gốc. */
+  tiecByPageNet?: AdsTiecByPage[];
   campaigns: AdsCampaignRow[];
   reach: {
     /** Tài khoản, tháng cuối của kỳ đang xem. */

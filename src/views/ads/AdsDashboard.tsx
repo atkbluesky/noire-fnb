@@ -25,7 +25,7 @@ import { EChartWrapper } from '../../components/charts/EChartWrapper';
 import { formatVND, formatNumber, formatPercent, formatMonthLabel } from '../../utils/formatters';
 import type { AdsCampaignRow, AdsDashboardResponse, AdsSegment } from '../../types/ads';
 import {
-  ACCENT, PLAN_GRAY, PLATFORM_COLOR, SEGMENTS, SEGMENT_LABEL, SEGMENT_SHORT, STATUS_TEXT,
+  ACCENT, NON_DINEIN, PLAN_GRAY, PLATFORM_COLOR, SEGMENTS, SEGMENT_LABEL, SEGMENT_SHORT, STATUS_TEXT,
   acrStatus, acrTarget, addEff, addUp, costDelta, effRatios, frequencyStatus, googleMonthly, mediaSpend,
   monthEnd, monthSegmentSpend, netByMonth, pacingStatus, pageColor, planToDate, quarterPlan,
   ratios, revenuePartial, segmentColor, volumeDelta, type PeriodDelta, type PlanLine, type PlanRow, type Status,
@@ -90,6 +90,9 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
 
   /** Các mảng đang được tính. 'ALL' gồm cả KHAC (chưa gán) để tổng khớp; HR luôn ngoài. */
   const segList: AdsSegment[] = seg === 'ALL' ? [...SEGMENTS, 'KHAC'] : [seg];
+  /** Mảng hiện trên biểu đồ / nút lọc: Quà Tết chỉ hiện khi đã từng có chi (API cũ không trả mảng này). */
+  const activeSegs = useMemo(() => SEGMENTS.filter(s => s !== 'QUA_TET'
+    || api.segmentMonthly.some(r => r.segment === 'QUA_TET' && r.spend !== 0)), [api]);
   const brandOnly = seg === 'NCB' || seg === 'NDC' || seg === 'NJFB' ? seg : null;
 
   /* ═══ Số liệu nền ═══════════════════════════════════════════════════════ */
@@ -119,7 +122,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
   const googleLabel = googleApi ? 'Google Ads API' : 'Excel dự phòng';
   const google = useMemo(() => {
     const pick = (ms: string[]) => googleRows.filter(g =>
-      ms.includes(g.month) && seg !== 'TIEC' && (seg === 'ALL' || g.brand === seg));
+      ms.includes(g.month) && !NON_DINEIN.includes(seg as AdsSegment) && (seg === 'ALL' || g.brand === seg));
     const sum = (rs: typeof googleRows) => rs.reduce(
       (a, g) => ({ spend: a.spend + g.spend, conv: a.conv + g.conv, clicks: a.clicks + g.clicks, impr: a.impr + g.impr }),
       { spend: 0, conv: 0, clicks: 0, impr: 0 });
@@ -141,6 +144,10 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
 
   const hrCur = api.segments.find(s => s.segment === 'HR')?.current.spend ?? 0;
   const tiecCur = api.segments.find(s => s.segment === 'TIEC')?.current.spend ?? 0;
+  const giftCur = api.segments.find(s => s.segment === 'QUA_TET')?.current.spend ?? 0;
+  /** Chi Meta của các mảng không bán bữa ăn tại chỗ (Tiệc + Quà Tết) trong một tháng. */
+  const nonDinein = (r: { meta: Record<string, number> }) => NON_DINEIN.reduce((a, s) => a + (r.meta[s] || 0), 0);
+  const tiecByPage = api.tiecByPageNet ?? api.tiecByPage;
 
   /* ═══ TẦNG 1 ════════════════════════════════════════════════════════════ */
 
@@ -151,7 +158,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
   const isComplete = (m: string) => !revenuePartial(m) && metaComplete.has(m);
 
   const acr = useMemo(() => {
-    if (seg === 'TIEC') return null;
+    if (NON_DINEIN.includes(seg as AdsSegment)) return null;
     const net = netByMonth(brandOnly);
     const inWindow = months.filter(isComplete);
     const fallback = monthly.map(r => r.month).filter(m => isComplete(m) && m <= (months[months.length - 1] ?? m));
@@ -160,7 +167,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
     const row = monthly.find(r => r.month === month);
     if (!row || !net[month]) return null;
     const media = mediaSpend(row, brandOnly);
-    const dinein = brandOnly ? media : media - (row.meta.TIEC || 0);
+    const dinein = brandOnly ? media : media - nonDinein(row);
     return {
       month,
       inWindow: inWindow.includes(month),
@@ -199,10 +206,10 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
     const googleThrough = cap(googleApi ? googleApi.syncedThrough : gMonths.length ? monthEnd(gMonths[gMonths.length - 1]) : null);
     const inQ = (m: string, through: string | null) => qp.months.includes(m) && !!through && `${m}-01` <= through;
     const metaActual = (line: PlanLine) => api.segmentMonthly
-      .filter(r => inQ(r.month, metaThrough) && (line === 'tiec' ? r.segment === 'TIEC' : ['NCB', 'NDC', 'NJFB', 'KHAC'].includes(r.segment)))
+      .filter(r => inQ(r.month, metaThrough) && (line === 'tiec' ? r.segment === 'TIEC' : line === 'qua_tet' ? r.segment === 'QUA_TET' : ['NCB', 'NDC', 'NJFB', 'KHAC'].includes(r.segment)))
       .reduce((a, r) => a + r.spend, 0);
     const googleActual = (line: PlanLine) => googleRows
-      .filter(g => inQ(g.month, googleThrough) && (line === 'tiec' ? g.brand === 'TIEC' : g.brand !== 'TIEC'))
+      .filter(g => inQ(g.month, googleThrough) && (line === 'qua_tet' ? false : line === 'tiec' ? g.brand === 'TIEC' : g.brand !== 'TIEC'))
       .reduce((a, g) => a + g.spend, 0);
 
     /* File Q4 không có dòng Google · Tiệc — có chi thì hiện dòng "ngoài kế hoạch" để tổng không giấu tiền. */
@@ -210,6 +217,8 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
     if (qp.rows.length && !plans.some(p => p.channel === 'Google Ads' && p.line === 'tiec') && googleActual('tiec') > 0) {
       plans.push({ channel: 'Google Ads', line: 'tiec', byMonth: {}, total: 0 });
     }
+    /* Quà Tết không có dòng trong file ngân sách — có chi thì hiện "ngoài kế hoạch", vẫn cộng vào tổng thực chi. */
+    if (qp.rows.length && metaActual('qua_tet') > 0) plans.push({ channel: 'Meta Ads', line: 'qua_tet', byMonth: {}, total: 0 });
 
     const rows = plans.map(p => {
       const through = p.channel === 'Meta Ads' ? metaThrough : p.channel === 'Google Ads' ? googleThrough : null;
@@ -219,7 +228,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
       return {
         key: `${p.channel}-${p.line}`,
         channel: p.channel.replace(' Ads', ''),
-        line: p.line === 'tiec' ? 'Tiệc' : 'Ăn tại chỗ',
+        line: p.line === 'tiec' ? 'Tiệc' : p.line === 'qua_tet' ? 'Quà Tết' : 'Ăn tại chỗ',
         planQ: p.total, planTD, actual, ratio, through, unplanned: p.total === 0,
         status: actual == null ? 'neutral' as Status : pacingStatus(ratio),
       };
@@ -240,7 +249,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
   /* Biểu đồ A — chi media theo tháng × mảng (Meta + Google), tô vùng kỳ đang xem. */
   const optSpendMonth = useMemo<EChartsOption>(() => {
     const ms = monthly.map(r => r.month);
-    const segs = seg === 'ALL' ? SEGMENTS : [seg];
+    const segs = seg === 'ALL' ? activeSegs : [seg];
     const inWin = ms.filter(m => months.includes(m));
     return {
       tooltip: {
@@ -274,7 +283,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
 
   /* Biểu đồ B — ACR theo tháng (chỉ tháng trọn kỳ) so mục tiêu. Một trục: phần trăm. */
   const optAcr = useMemo<EChartsOption | null>(() => {
-    if (seg === 'TIEC') return null;
+    if (NON_DINEIN.includes(seg as AdsSegment)) return null;
     const net = netByMonth(brandOnly);
     const ms = monthly.map(r => r.month).filter(m => net[m]);
     const target = acrTarget(brandOnly);
@@ -282,7 +291,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
       if (!isComplete(m)) return null;
       const r = monthly.find(x => x.month === m)!;
       const media = mediaSpend(r, brandOnly);
-      const v = (dineinOnly && !brandOnly ? media - (r.meta.TIEC || 0) : media) / net[m];
+      const v = (dineinOnly && !brandOnly ? media - nonDinein(r) : media) / net[m];
       return Number((v * 100).toFixed(3));
     };
     const main = ms.map(m => val(m, false));
@@ -324,14 +333,14 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
   /* Biểu đồ C — kế hoạch vs thực chi từng tháng Q3. */
   const optPlanMonth = useMemo<EChartsOption>(() => {
     const q3 = pacing.months;
-    const plans = pacing.planRows.filter(p => p.channel !== 'Zalo Ads' && (seg === 'TIEC' ? p.line === 'tiec' : seg === 'ALL' ? true : p.line === 'dinein'));
+    const plans = pacing.planRows.filter(p => p.channel !== 'Zalo Ads' && (seg === 'TIEC' ? p.line === 'tiec' : seg === 'QUA_TET' ? p.line === 'qua_tet' : seg === 'ALL' ? true : p.line === 'dinein'));
     const planBy = q3.map(m => plans.reduce((a, p) => a + (p.byMonth[m] || 0), 0));
     const actualBy = q3.map(m => {
       const r = monthly.find(x => x.month === m);
       if (!r) return 0;
-      if (seg === 'TIEC') return r.meta.TIEC || 0;
+      if (seg === 'TIEC' || seg === 'QUA_TET') return r.meta[seg] || 0;
       if (seg === 'ALL') return mediaSpend(r, null);
-      return mediaSpend(r, null) - (r.meta.TIEC || 0);   // brand: file ngân sách không chia theo brand
+      return mediaSpend(r, null) - nonDinein(r);   // brand: so toàn bộ phần ăn tại chỗ
     });
     return {
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v: unknown) => vnd(Number(v)) },
@@ -396,7 +405,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
   }, [api, seg]);
 
   const optDailySpend = useMemo<EChartsOption>(() => {
-    const segs = seg === 'ALL' ? SEGMENTS : [seg];
+    const segs = seg === 'ALL' ? activeSegs : [seg];
     return {
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v: unknown) => vnd(Number(v)) },
       legend: { top: 0, itemWidth: 12, itemHeight: 8 },
@@ -421,13 +430,14 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
     series: [
       { name: 'Tin nhắn mới', type: 'line', symbolSize: 6, lineStyle: { width: 2, color: ACCENT }, itemStyle: { color: ACCENT },
         data: buckets.keys.map(k => buckets.at(k).reduce((a, r) => a + r.messages, 0)) },
-      { name: 'Lead (form tiệc)', type: 'line', symbolSize: 6, lineStyle: { width: 2, type: 'dashed', color: ACCENT }, itemStyle: { color: ACCENT },
+      { name: 'Lead (Meta)', type: 'line', symbolSize: 6, lineStyle: { width: 2, type: 'dashed', color: ACCENT }, itemStyle: { color: ACCENT },
         data: buckets.keys.map(k => buckets.at(k).reduce((a, r) => a + r.leads, 0)) },
     ],
   }), [buckets]);
 
   /* Hiệu quả theo mảng — chi phí trên tin nhắn. Một thước đo, màu = mảng. */
-  const segTable = useMemo(() => SEGMENTS.filter(s => seg === 'ALL' || s === seg).map(s => {
+  const segTable = useMemo(() => activeSegs.filter(s => (seg === 'ALL' || s === seg)
+    && api.segments.some(x => x.segment === s) && api.efficiency.some(x => x.segment === s)).map(s => {
     const b = api.segments.find(x => x.segment === s)!;
     const ef = api.efficiency.find(x => x.segment === s)!;
     const efc = (cmpApi && cmpStart ? cmpApi.efficiency.find(x => x.segment === s) : null) ?? ef;
@@ -461,8 +471,8 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
 
   /* Chi tiệc theo PAGE — tiệc đã chuyển hẳn sang page NEC chưa? */
   const optTiecPage = useMemo<EChartsOption>(() => {
-    const ms = [...new Set(api.tiecByPage.map(r => r.month))].sort();
-    const pages = ['NCB', 'NDC', 'NJFB', 'NEC'].filter(p => api.tiecByPage.some(r => r.page === p));
+    const ms = [...new Set(tiecByPage.map(r => r.month))].sort();
+    const pages = ['NCB', 'NDC', 'NJFB', 'NEC'].filter(p => tiecByPage.some(r => r.page === p));
     return {
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v: unknown) => vnd(Number(v)) },
       legend: { top: 0, itemWidth: 12, itemHeight: 8 },
@@ -473,7 +483,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
         name: p === 'NEC' ? 'Page NEC' : `Page ${p}`, type: 'bar', stack: 'p', barMaxWidth: 30,
         itemStyle: { color: pageColor(p, dark), borderColor: surface, borderWidth: 1,
           borderRadius: i === pages.length - 1 ? [4, 4, 0, 0] : 0 },
-        data: ms.map(m => Math.round(api.tiecByPage.filter(r => r.month === m && r.page === p).reduce((a, r) => a + r.spend, 0))),
+        data: ms.map(m => Math.round(tiecByPage.filter(r => r.month === m && r.page === p).reduce((a, r) => a + r.spend, 0))),
       })),
     };
   }, [api, dark]);
@@ -481,12 +491,13 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
   /** Nhóm chiến dịch theo mục đích — đúng ba nhóm prompt yêu cầu. */
   const objectiveGroup = (c: AdsCampaignRow): string =>
     c.segment === 'TIEC' ? 'Tiệc · Catering'
+      : c.segment === 'QUA_TET' ? 'Quà Tết'
       : c.segment === 'HR' ? 'Tuyển dụng'
         : c.objective === 'Tiếp cận' ? 'Nhận diện & Reach'
           : 'Tin nhắn & Tương tác';
 
   const campaignRows = useMemo(() => api.campaigns
-    .filter(c => c.platform === 'meta' && (seg === 'ALL' || c.segment === seg))
+    .filter(c => c.platform === 'meta' && (seg === 'ALL' || c.segment === seg || (seg === 'QUA_TET' && (c.giftSpend ?? 0) > 0)))
     .map(c => {
       const r = ratios(c);
       return {
@@ -504,7 +515,8 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
     { key: 'campaignName', header: 'Chiến dịch', render: r => (
       <div>
         <div className="font-bold text-brand-text">{r.campaignName}</div>
-        <div className="text-[10px] text-brand-faint">{r.group}{r.locked ? ' · gán tay' : ''}</div>
+        <div className="text-[10px] text-brand-faint">{r.group}{r.locked ? ' · gán tay' : ''}
+          {r.segment !== 'QUA_TET' && (r.giftSpend ?? 0) > 0 ? ` · gồm ${vnd(r.giftSpend)} adset Quà Tết (tính ở mảng Quà Tết)` : ''}</div>
       </div>) },
     { key: 'segment', header: 'Mảng', render: r => (
       <span className="text-[11px] font-semibold">
@@ -535,7 +547,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
     for (const g of MKT_DATA.gads ?? []) {
       if (!g.month || !months.includes(g.month)) continue;
       const brand = (g as { brand?: string }).brand;
-      if (seg === 'TIEC' || (seg !== 'ALL' && brand !== seg)) continue;
+      if (NON_DINEIN.includes(seg as AdsSegment) || (seg !== 'ALL' && brand !== seg)) continue;
       const o = map.get(g.campaign) ?? { campaign: g.campaign, store: HUB_DATA.stores[g.store]?.name || g.store || '—', status: g.status, spend: 0, conv: 0, clicks: 0, impr: 0 };
       o.spend += g.spend; o.conv += g.conv; o.clicks += g.clicks; o.impr += g.impr; o.status = g.status;
       map.set(g.campaign, o);
@@ -594,7 +606,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
 
   /* ═══ Trình bày ═════════════════════════════════════════════════════════ */
 
-  const segButtons: SegFilter[] = ['ALL', ...SEGMENTS];
+  const segButtons: SegFilter[] = ['ALL', ...activeSegs];
   const lastMonth = months[months.length - 1];
   const funnelSteps = [
     { label: 'Hiển thị', value: meta.cur.impressions, rate: null as number | null, rateLabel: '' },
@@ -638,10 +650,11 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
           customDeltaText={<Delta d={volumeDelta(blendedCmp.spend, blendedCmp.spendPrev)} suffix={cmpLabel} />} />
         <MetricCard variant={acr && acrStatus(acr.value, acr.target) === 'bad' ? 'critical' : 'hero'}
           label={acr ? `ACR · ${formatMonthLabel(acr.month)}` : 'ACR'}
-          subLabel={seg === 'TIEC' ? 'Không áp dụng cho tiệc' : 'Chi media ÷ doanh thu thuần · tháng trọn kỳ'}
+          subLabel={seg === 'TIEC' ? 'Không áp dụng cho tiệc' : seg === 'QUA_TET' ? 'Không áp dụng cho Quà Tết' : 'Chi media ÷ doanh thu thuần · tháng trọn kỳ'}
           value={acr ? (acr.value * 100).toFixed(2) : '—'} unit={acr ? '%' : undefined}
           customDeltaText={seg === 'TIEC'
             ? 'Doanh thu tiệc theo dõi ở M10, không có trong mẫu số'
+            : seg === 'QUA_TET' ? 'Doanh thu quà Tết không nằm trong doanh thu ăn tại chỗ'
             : acr ? (
               <span>
                 Mục tiêu <b>{acr.target != null ? `${(acr.target * 100).toFixed(2)}%` : '—'}</b>
@@ -669,7 +682,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
           description="Tiền đang dồn vào mảng nào, và dịch chuyển ra sao qua các tháng? Vùng tô = kỳ đang xem."
           chip="META + GOOGLE">
           <EChartWrapper option={optSpendMonth} height={270} />
-          <MonthSegTable monthly={monthly} segs={seg === 'ALL' ? SEGMENTS : [seg]} dark={dark} highlight={months} />
+          <MonthSegTable monthly={monthly} segs={seg === 'ALL' ? activeSegs : [seg]} dark={dark} highlight={months} />
         </Card>
         <Card title="Tỷ trọng kênh trong kỳ" description="Meta và Google chia nhau ngân sách thế nào?" chip="PHÂN BỔ">
           {blended.spend > 0 ? <EChartWrapper option={optShare} height={250} /> : <Empty text="Không có chi tiêu trong kỳ" />}
@@ -747,12 +760,18 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
         </p>
       </Card>
 
-      {(tiecCur > 0 || hrCur > 0) && seg === 'ALL' && (
+      {(tiecCur > 0 || giftCur > 0 || hrCur > 0) && seg === 'ALL' && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {tiecCur > 0 && (
             <div className="rounded-xl border border-brand-border bg-brand-surface p-3 text-xs text-brand-muted">
               <b className="text-brand-text">Tiệc · Catering: {vnd(tiecCur)}</b> trong kỳ ({pct(tiecCur / (meta.cur.spend || 1))} chi Meta).
               {' '}Tính trong ACR toàn hệ thống nhưng doanh thu tương ứng nằm ở M10 — xem ACR ăn tại chỗ để đọc đúng hiệu quả nhà hàng.
+            </div>
+          )}
+          {giftCur > 0 && (
+            <div className="rounded-xl border border-brand-border bg-brand-surface p-3 text-xs text-brand-muted">
+              <b className="text-brand-text">Quà Tết: {vnd(giftCur)}</b> trong kỳ ({pct(giftCur / (meta.cur.spend || 1))} chi Meta) — adset Quà Tết tách khỏi chiến dịch tiệc.
+              {' '}Như Tiệc: tính trong ACR toàn hệ thống, loại khỏi ACR ăn tại chỗ.
             </div>
           )}
           {hrCur > 0 && (
@@ -771,7 +790,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
           customDeltaText={<Delta d={volumeDelta(metaCmp.cur.spend, metaCmp.prev.spend)} suffix={cmpLabel} />} />
         <MetricCard label="Tin nhắn mới" subLabel={`CPTB ${vnd(meta.e.cpt)} · chiến dịch mục tiêu Tin nhắn`} value={formatNumber(meta.cur.messages)}
           customDeltaText={<span><Delta d={volumeDelta(metaCmp.cur.messages, metaCmp.prev.messages)} suffix={sfx('số lượng')} />{' · '}<Delta d={costDelta(metaCmp.e.cpt, metaCmp.ep.cpt)} suffix={sfx('CPTB')} /></span>} />
-        <MetricCard label="Lead · form đặt tiệc" subLabel={`CP / lead ${vnd(meta.e.cpl)} · chiến dịch có lead`} value={formatNumber(meta.cur.leads)}
+        <MetricCard label="Lead · Meta" subLabel={`CP / lead ${vnd(meta.e.cpl)} · chiến dịch có lead`} value={formatNumber(meta.cur.leads)}
           customDeltaText={<span><Delta d={volumeDelta(metaCmp.cur.leads, metaCmp.prev.leads)} suffix={sfx('số lượng')} />{' · '}<Delta d={costDelta(metaCmp.e.cpl, metaCmp.ep.cpl)} suffix={sfx('CPL')} /></span>} />
         <MetricCard label="Tần suất 7 ngày" subLabel="Toàn tài khoản · ngưỡng bão hoà 3,5"
           value={api.reach.last7d?.frequency != null ? api.reach.last7d.frequency.toFixed(2) : '—'}
@@ -824,16 +843,16 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
               </div>
             ))}
             <div className="flex items-baseline justify-between rounded-lg border border-dashed border-brand-border px-3 py-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-brand-muted">Lead (form riêng)</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-brand-muted">Lead (Meta)</span>
               <span className="font-display text-lg font-extrabold text-brand-text">{formatNumber(meta.cur.leads)}</span>
             </div>
-            <p className="text-[10px] text-brand-faint">Lead đến từ form đặt tiệc, không đi qua tin nhắn — nên đứng ngoài phễu.</p>
+            <p className="text-[10px] text-brand-faint">Lead Meta ghi nhận (action <code>lead</code>) — đếm riêng, không cộng vào các bước phễu.</p>
           </div>
         </Card>
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Card title="Chi phí / tin nhắn theo mảng" description="Mảng nào mua hội thoại rẻ nhất, đắt nhất? Chỉ tính chiến dịch mục tiêu Tin nhắn." chip="HIỆU QUẢ">
+        <Card title="Chi phí / tin nhắn theo mảng" description="CPTB chỉ tính chiến dịch mục tiêu Tin nhắn." chip="HIỆU QUẢ">
           {segTable.some(r => r.cpt != null) ? <EChartWrapper option={optSegCpt} height={Math.max(120, segTable.length * 42)} /> : <Empty text="Không có tin nhắn trong kỳ" />}
           <div className="mt-2 overflow-x-auto rounded-lg border border-brand-border">
             <table className="w-full border-collapse text-left text-[11px]">
@@ -849,7 +868,9 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
                     <td className="p-2 font-sans font-bold"><span style={{ color: segmentColor(r.segment, dark) }}>●</span> {SEGMENT_SHORT[r.segment]}</td>
                     <td className="p-2 text-right">{formatVND(r.spend)}</td>
                     <td className="p-2 text-right">{formatNumber(r.messages)}</td>
-                    <td className="p-2 text-right">{vnd(r.cpt)} <DeltaText className="text-[10px]" change={r.cptDelta.change} text={r.cptDelta.text} inverse={r.cptDelta.inverse} /></td>
+                    <td className="p-2 text-right">{r.cpt == null
+                      ? <span className="font-sans text-[10px] text-brand-faint" title="Kỳ này mảng không chạy chiến dịch mục tiêu Tin nhắn — tin nhắn ở cột trước là phát sinh phụ từ chiến dịch Tương tác / Like Page">— không chạy Tin nhắn</span>
+                      : <>{vnd(r.cpt)} <DeltaText className="text-[10px]" change={r.cptDelta.change} text={r.cptDelta.text} inverse={r.cptDelta.inverse} /></>}</td>
                     <td className="p-2 text-right">{formatNumber(r.leads)}</td>
                     <td className="p-2 text-right">{vnd(r.cpl)}</td>
                     <td className="p-2 text-right">{pct(r.ctrLink, 2)}</td>
@@ -858,11 +879,16 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
               </tbody>
             </table>
           </div>
+          <p className="mt-2 text-[11px] text-brand-faint">
+            <b>Tin nhắn</b> = cuộc trò chuyện mới từ <i>mọi</i> chiến dịch. <b>CPTB</b> = chi chiến dịch mục tiêu Tin nhắn ÷ tin nhắn của chính chúng
+            — mảng không chạy chiến dịch Tin nhắn thì không có CPTB. <b>Lead</b> = action <code>lead</code> Meta trả về (lead ghi nhận trên Meta,
+            phát sinh chủ yếu trong chiến dịch Tin nhắn) — không chỉ là form đặt tiệc. <b>CP/lead</b> = chi chiến dịch có lead ÷ lead.
+          </p>
         </Card>
         {(seg === 'ALL' || seg === 'TIEC') && (
           <Card title="Chi tiệc theo page chạy" description="Tiệc đã chuyển hẳn sang page NEC chưa? Page NEC mở từ T7/2026 — trước đó tiệc chạy nhờ page brand."
             chip="NEC">
-            {api.tiecByPage.length ? <EChartWrapper option={optTiecPage} height={260} /> : <Empty text="Chưa có chi tiệc" />}
+            {tiecByPage.length ? <EChartWrapper option={optTiecPage} height={260} /> : <Empty text="Chưa có chi tiệc" />}
             <p className="mt-1 text-[11px] text-brand-faint">
               Trước T7 nhận diện tiệc bằng tên chiến dịch (tiệc · YEP · party · sự kiện…). Dù chạy trên page nào, chi tiệc đều thuộc mảng Tiệc.
             </p>
@@ -884,7 +910,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
       <TierHeader n={3} title="Google Ads · Performance Max" />
 
       {!googleCovered && <Empty text="Google API chưa đồng bộ đủ kỳ đang chọn; số bên dưới chỉ gồm dữ liệu đã có." />}
-      {!googleApi && seg === 'TIEC' ? (
+      {!googleApi && NON_DINEIN.includes(seg as AdsSegment) ? (
         <Empty text="Google Ads không chạy chiến dịch tiệc — chọn mảng khác để xem." />
       ) : google.cur.spend === 0 ? (
         <Empty text={googleApi ? "Không có chi tiêu Google trong dữ liệu đã đồng bộ của kỳ/mảng này." : "Kỳ đang xem không có số Google trong nguồn Excel dự phòng."} />

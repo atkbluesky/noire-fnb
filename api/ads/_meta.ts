@@ -12,7 +12,7 @@
  * chạy lại `npm run probe:ads reconcile` để chứng minh vẫn khớp.
  */
 import {
-  accountList, num, type AdsEnv, type CampaignDailyRow,
+  accountList, num, type AdsEnv, type AdsetDailyRow, type CampaignDailyRow,
 } from './_shared.js';
 
 const DEFAULT_VERSION = 'v23.0';
@@ -170,6 +170,59 @@ export async function fetchInsights(
   }
 
   return { rows, throttled };
+}
+
+/* ─── Cấp NHÓM QUẢNG CÁO (thêm 01/12/2026) ──────────────────────────────────
+   Chỉ để tách phần chi của MỘT adset ra khỏi chiến dịch chứa nó (vd. "Quà Tết" nằm trong
+   `NEC | Messages | 2026`). Grain khác `fetchInsights` — không được cộng chung hai nguồn. */
+
+const ADSET_FIELDS =
+  'campaign_id,adset_id,adset_name,spend,impressions,clicks,actions,video_thruplay_watched_actions';
+
+export async function fetchAdsetInsights(
+  accountId: string,
+  since: string,
+  until: string,
+  env: AdsEnv,
+): Promise<{ rows: AdsetDailyRow[]; throttled: boolean }> {
+  const rows: AdsetDailyRow[] = [];
+  let after: string | undefined;
+  let throttled = false;
+
+  for (let page = 0; page < 200; page += 1) {
+    const { body, usage } = await graph(`act_${accountId}/insights`, {
+      level: 'adset',
+      time_increment: 1,
+      time_range: JSON.stringify({ since, until }),
+      fields: ADSET_FIELDS,
+      limit: 500,
+      after,
+    }, env);
+
+    for (const raw of (body.data ?? []) as Array<Record<string, unknown>>) {
+      rows.push({
+        campaignId: String(raw.campaign_id ?? ''),
+        adsetId: String(raw.adset_id ?? ''),
+        adsetName: String(raw.adset_name ?? ''),
+        accountId,
+        statDate: String(raw.date_start ?? ''),
+        spend: num(raw.spend, 'spend'),
+        impressions: num(raw.impressions, 'impressions'),
+        clicks: num(raw.clicks, 'clicks'),
+        linkClicks: actionValue(raw.actions, 'link_click'),
+        messagingConversations: actionValue(raw.actions, MESSAGING_ACTION),
+        leads: actionValue(raw.actions, 'lead'),
+        videoViews: actionValue(raw.actions, 'video_view'),
+        thruplays: actionValue(raw.video_thruplay_watched_actions, 'video_view'),
+      });
+    }
+
+    if (usage >= 90) { throttled = true; break; }
+    after = body.paging?.cursors?.after;
+    if (!body.paging?.next || !after) break;
+  }
+
+  return { rows: rows.filter(r => r.adsetId && r.statDate), throttled };
 }
 
 /* ─── Reach & tần suất theo CỬA SỔ (M5_1 §2h) ───────────────────────────────
