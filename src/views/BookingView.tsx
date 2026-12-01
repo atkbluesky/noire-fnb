@@ -25,7 +25,6 @@ import type { BookingRow, BookingStage } from '../types/hub';
 const META = HUB_DATA.booking_meta;
 const STAGE = Object.fromEntries(META.stages.map(s => [s.code, s])) as Record<BookingStage, typeof META.stages[0]>;
 const CONTACT_KINDS = new Set(META.result_kinds.filter(k => k.contact).map(k => k.code));
-const RKIND_LABEL = Object.fromEntries(META.result_kinds.map(k => [k.code, k.label]));
 const MKT_SRC = new Set(META.mkt_sources);
 /** Tháng có báo cáo Meta Ads — để phân biệt "không chạy ads booking" với "chưa nộp báo cáo". */
 const ADS_REPORT_MONTHS = new Set([
@@ -96,7 +95,6 @@ export const BookingView: React.FC = () => {
   const { selectedMonths, filters, brandMatches } = useFilters();
   const ms = selectedMonths;
   const brandAll = filters.brand === 'ALL';
-  const [withTables, setWithTables] = useState(false);
   /* Trục tháng của lead (05/11/2026):
      'event' = tháng DIỄN RA tiệc — như sheet Dashboard Booking của sổ Sales (cột Event Month, gồm 'TBA/MM/YYYY')
      'lead'  = tháng NHẬN LEAD (cohort) — ghép đúng chi phí ads tháng nào với lead tháng đó. */
@@ -106,12 +104,12 @@ export const BookingView: React.FC = () => {
 
   /* ── Lọc ────────────────────────────────────────────────────────── */
   const inScope = (r: BookingRow) =>
-    (withTables || r.seg === 'event') && (brandAll || (!!r.brand && brandMatches(r.brand)));
+    r.seg === 'event' && (brandAll || (!!r.brand && brandMatches(r.brand)));
 
   const BK = useMemo(
     () => (HUB_DATA.booking || []).filter(r => { const m = mOf(r); return !!m && ms.includes(m) && inScope(r); }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ms, withTables, filters.brand, axis],
+    [ms, filters.brand, axis],
   );
   const ADS = useMemo(
     () => (HUB_DATA.booking_ads || []).filter(a => ms.includes(a.month) && (brandAll || brandMatches(a.brand ?? ''))),
@@ -128,7 +126,6 @@ export const BookingView: React.FC = () => {
   const contactsMsg = ADS.filter(r => r.rkind === 'msg').reduce((a, r) => a + r.result, 0);
   const contactsForm = contacts - contactsMsg;
   const nCampaigns = new Set(ADS.map(a => a.campaign)).size;
-  const monthsNoReport = ms.filter(m => !ADS_REPORT_MONTHS.has(m));
 
   /* ── Tầng Sales ──────────────────────────────────────────────────── */
   const ALL = tally(BK);
@@ -392,27 +389,6 @@ export const BookingView: React.FC = () => {
       <span className="font-mono text-brand-muted">{formatNumber(r.avgGuests)}</span>) },
   ];
 
-  /* ── Độ tin cậy số liệu ──────────────────────────────────────────── */
-  const allInPeriod = (HUB_DATA.booking || []).filter(r => { const m = mOf(r); return !!m && ms.includes(m); }).filter(r => (brandAll || (!!r.brand && brandMatches(r.brand))));
-  const nTables = allInPeriod.filter(r => r.seg === 'table').reduce((a, r) => a + r.leads, 0);
-  const nInqEst = BK.reduce((a, r) => a + r.inq_est, 0);
-  const nNoClosed = ALL.won - ALL.closed_n;
-  const nNoExp = BK.filter(r => r.stage === 'open').reduce((a, r) => a + r.leads - r.exp_n, 0);
-  const nNoBrand = brandAll ? BK.filter(r => !r.brand).reduce((a, r) => a + r.leads, 0) : 0;
-  const quality: { tone: 'ok' | 'warn' | 'info'; text: React.ReactNode }[] = [
-    isEv
-      ? { tone: 'info', text: <>Đang xếp lead theo <b>tháng diễn ra tiệc</b> (như sheet Dashboard Booking của sổ Sales; lead TBA lấy tháng ở cột Month). Chi phí ads vẫn là chi phí <b>trong tháng</b> — nhiều tiệc trong kỳ nhận lead từ các tháng trước, nên CPL, chi phí/tiệc, ROAS chỉ là <b>xấp xỉ</b>. Bấm “Tháng nhận lead” để ghép đúng chi phí với lead.</> }
-      : { tone: 'info', text: <>Đang xếp lead theo <b>tháng nhận lead</b> — chi phí ads tháng nào ghép với lead nhận tháng đó. Số sẽ khác sheet Dashboard Booking của sổ Sales (sheet đó xếp theo tháng diễn ra tiệc).</> },
-    { tone: 'info', text: <>Phễu ghép <b>theo tháng</b>, không nối được từng khách: sổ Sales không ghi mã hội thoại. Source = MKT gồm cả lead từ fanpage tự nhiên, nên tỷ lệ so với liên hệ là <b>xấp xỉ</b>.</> },
-    nTables > 0 && { tone: 'info', text: <>{withTables ? 'Đang gộp' : 'Đã tách riêng'} <b>{formatNumber(nTables)}</b> dòng đặt bàn nhỏ (Dinner/Lunch dưới {META.segment.table_max_guests} khách) — chúng không phải tiệc và làm tỷ lệ chốt của nguồn Sales đẹp giả.</> },
-    nNoClosed > 0 && { tone: 'warn', text: <><b>{formatNumber(nNoClosed)}</b> tiệc Confirmed chưa nhập Closed Revenue → doanh thu chốt và ROAS đang <b>thấp hơn thực tế</b>.</> },
-    !isEv && nInqEst > 0 && { tone: 'warn', text: <><b>{formatNumber(nInqEst)}</b> lead thiếu Inquiry Date — tháng nhận lead tạm lấy theo ngày sự kiện.</> },
-    nNoExp > 0 && { tone: 'warn', text: <><b>{formatNumber(nNoExp)}</b> lead đang theo chưa có Expected Revenue (trống/TBA) — pipeline chưa tính phần này, không coi là 0.</> },
-    nNoBrand > 0 && { tone: 'info', text: <><b>{formatNumber(nNoBrand)}</b> lead chưa ghi Outlet (TBA) — chỉ hiện khi xem tất cả brand.</> },
-    monthsNoReport.length > 0 && { tone: 'warn', text: <>Chưa có báo cáo Meta Ads cho {monthsNoReport.map(formatMonthLabel).join(', ')} — chi phí, CPL, ROAS của các tháng này chưa đầy đủ.</> },
-    !brandAll && { tone: 'info', text: <>Đang lọc brand {filters.brand}: chiến dịch fanpage NEC không gắn brand nên không tính vào tầng Ads.</> },
-  ].filter(Boolean) as { tone: 'ok' | 'warn' | 'info'; text: React.ReactNode }[];
-
   const hasData = BK.length > 0 || ADS.length > 0;
 
   return (
@@ -425,38 +401,22 @@ export const BookingView: React.FC = () => {
           </h2>
         </div>
         <div className="flex flex-wrap gap-2 self-start">
-        <div className="inline-flex rounded-lg border border-brand-border bg-brand-surface p-0.5 text-[11px] font-semibold">
-          {([
-            { v: 'event', lb: 'Tháng diễn ra tiệc' },
-            { v: 'lead', lb: 'Tháng nhận lead' },
-          ] as const).map(o => (
-            <button
-              key={o.v}
-              onClick={() => setAxis(o.v)}
-              className={`whitespace-nowrap rounded-md px-3 py-1.5 transition-colors ${
-                axis === o.v ? 'bg-brand-gold text-[#141417]' : 'text-brand-muted hover:text-brand-text'
-              }`}
-            >
-              {o.lb}
-            </button>
-          ))}
-        </div>
-        <div className="inline-flex rounded-lg border border-brand-border bg-brand-surface p-0.5 text-[11px] font-semibold">
-          {[
-            { v: false, lb: META.segment.labels.event },
-            { v: true, lb: `Gồm ${META.segment.labels.table.toLowerCase()}` },
-          ].map(o => (
-            <button
-              key={o.lb}
-              onClick={() => setWithTables(o.v)}
-              className={`whitespace-nowrap rounded-md px-3 py-1.5 transition-colors ${
-                withTables === o.v ? 'bg-brand-gold text-[#141417]' : 'text-brand-muted hover:text-brand-text'
-              }`}
-            >
-              {o.lb}
-            </button>
-          ))}
-        </div>
+          <div className="inline-flex rounded-lg border border-brand-border bg-brand-surface p-0.5 text-[11px] font-semibold">
+            {([
+              { v: 'event', lb: 'Tháng diễn ra tiệc' },
+              { v: 'lead', lb: 'Tháng nhận lead' },
+            ] as const).map(o => (
+              <button
+                key={o.v}
+                onClick={() => setAxis(o.v)}
+                className={`whitespace-nowrap rounded-md px-3 py-1.5 transition-colors ${
+                  axis === o.v ? 'bg-brand-gold text-[#141417]' : 'text-brand-muted hover:text-brand-text'
+                }`}
+              >
+                {o.lb}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -510,7 +470,6 @@ export const BookingView: React.FC = () => {
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
             <Card
               title="Phễu Marketing → Tiệc"
-              description="Mỗi tầng ghi số thật, tỷ lệ chuyển đổi so với tầng trên và chi phí đơn vị. Độ rộng thanh chỉ minh hoạ thứ tự, không tỷ lệ với số."
               chip={isEv ? 'THEO THÁNG DIỄN RA TIỆC' : 'COHORT THÁNG NHẬN LEAD'}
               hero
               className="xl:col-span-2"
@@ -648,48 +607,6 @@ export const BookingView: React.FC = () => {
               <DataTable columns={typeColumns} data={typeRows} searchable={false} pageSize={7} />
             </Card>
           </div>
-
-          {/* Chất lượng dữ liệu */}
-          <Card title="Đọc số này thế nào cho đúng" description="Giới hạn của dữ liệu trong kỳ đang chọn." chip="ĐỘ TIN CẬY">
-            <ul className="space-y-1.5 text-[11px] leading-relaxed">
-              {quality.map((q, i) => (
-                <li key={i} className="flex gap-2">
-                  <span className={`mt-1 h-1.5 w-1.5 flex-shrink-0 rounded-full ${
-                    q.tone === 'warn' ? 'bg-status-warning' : q.tone === 'ok' ? 'bg-status-ok' : 'bg-brand-muted'
-                  }`} />
-                  <span className="text-brand-muted">{q.text}</span>
-                </li>
-              ))}
-            </ul>
-            {ADS.length > 0 && (
-              <details className="mt-3 text-[11px]">
-                <summary className="cursor-pointer font-semibold text-brand-sand">Chiến dịch được tính vào phễu ({nCampaigns})</summary>
-                <div className="mt-2 overflow-x-auto">
-                  <table className="w-full min-w-[520px] font-mono">
-                    <thead>
-                      <tr className="text-left text-[10px] uppercase text-brand-faint">
-                        <th className="py-1 pr-2">Tháng</th><th className="pr-2">Chiến dịch</th><th className="pr-2">Kết quả</th>
-                        <th className="pr-2 text-right">Chi phí</th><th className="text-right">Số KQ</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {ADS.map(a => (
-                        <tr key={a.month + a.campaign} className="border-t border-brand-border/60 text-brand-muted">
-                          <td className="py-1 pr-2">{formatMonthLabel(a.month)}</td>
-                          <td className="pr-2 font-sans text-brand-text">{a.campaign}</td>
-                          <td className={`pr-2 font-sans ${CONTACT_KINDS.has(a.rkind) ? 'text-brand-gold' : ''}`}>
-                            {RKIND_LABEL[a.rkind] ?? 'Khác'}
-                          </td>
-                          <td className="pr-2 text-right">{formatVND(a.spend)}</td>
-                          <td className="text-right">{formatNumber(a.result)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </details>
-            )}
-          </Card>
         </>
       )}
     </div>

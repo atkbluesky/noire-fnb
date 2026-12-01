@@ -14,7 +14,7 @@
 | **Chi phí Ads** | Postgres M5.1 (`ads_campaign_daily ⋈ dim_ads_campaign`), chỉ `funnel = store` của NCB · NDC · NJFB |
 | **Grain** | GĐ1: tháng × nguồn / ngày / cửa hàng · GĐ2: 1 `booking_code` |
 | **Phạm vi** | Performance only — đọc đơn để đo phễu. **Không** tạo đơn, **không** đổi trạng thái, **không** CRM |
-| **Trạng thái** | 🟢 GĐ1 có số T9/2026 · 🟡 GĐ2 hạ tầng xong, **chặn ở bước brand duyệt kết nối** (§5 bước 0) |
+| **Trạng thái** | 🟢 GĐ1 có số T9 → T11/2026 · 🟡 GĐ2 hạ tầng xong, **chặn ở bước brand duyệt kết nối** (§5 bước 0) |
 
 ---
 
@@ -99,6 +99,31 @@ Chốt QA như T9: tổng đơn khớp 902 ở cả 4 báo cáo · đơn huỷ 9
 | Google Ads | 6,8 tr | 3.372 chuyển đổi | 73 Google Ads *(Google Ads 52 + Website 21)* | 93 k | 111 k |
 
 Kênh có Ads tạo 295/902 đơn (33%) · thực chi ÷ đơn từ Ads = 177 k.
+
+### 0g. Kết quả T11/2026 (01/11 → 30/11, nạp 01/12/2026)
+
+717 đơn · 54 huỷ (7,5%) · 2.249 khách đặt · thực chi Ads nhà hàng 44,5 tr (tiệc NEC 19,0 tr thuộc M10).
+
+> **Sửa nguồn 01/12/2026 — thống nhất với M0.** Một đơn NDC · 39 NTMK ngày 10/11 nhập nhầm **773.912.630 khách**
+> (cùng đơn với HĐ POS `NMT23214`, M0/M1 đã sửa thành 2 khách trên bảng kê). M11 sửa đúng như vậy trên 2 file xuất iPOS:
+> `thong_ke_luong_dat_ban_theo_cu` NTMK 773.913.165 → **537** · `theo_doi_tinh_trang_dat_ban` ngày 10/11 773.912.771 → **143**.
+> Bản gốc giữ ở `L0_input/_GOC_iPOS/06_ĐAT_BAN/Tháng 11.2026/… (truoc sua 10.11 NTMK).xlsx`.
+> Chưa sửa thì tỷ trọng khách NDC ≈ 100% → toàn bộ đơn nguồn không trả phí dồn về NDC, khách/đơn ≈ 1 triệu.
+> **Còn việc của Ops:** sửa số khách của đơn này ngay trong iPOS Booking rồi xuất lại `xu_huong_dat_ban_theo_so_luong` —
+> bản T11 iPOS xuất **trống** (chỉ có dòng tiêu đề), nhiều khả năng vì đơn vượt nhóm trên cùng "41-1000000 khách".
+
+Chốt QA: tổng đơn khớp 717 ở nguồn · ngày · tỷ lệ huỷ — ⚠ quy mô nhóm 0 (file trống, xem trên) · đơn huỷ 54 ↔ 54 ·
+⚠ khách 2.249 ↔ 2.070 (lệch 179, cùng kiểu T9/T10) · ⚠ "Google Ads" ×6 mã · nguồn `Website` không có đơn trong T11 (12 nguồn).
+
+| Mục chi phí | Thực chi | Hành động | Đơn (nguồn) | Chi phí / đơn | Chi phí / đơn giữ |
+|---|---:|---:|---:|---:|---:|
+| Meta Ads *(Tin nhắn 23,1 tr + Tương tác 18,6 tr + Khác 2,1 tr)* | 43,7 tr | 886 hội thoại (49 k) | 188 Fanpage *(FacebookCRM 174 + Fanpage 14)* | 233 k | 269 k |
+| Google Ads | 0,73 tr | 423 chuyển đổi | 42 Google Ads *(Google Ads 42 + Website 0)* | 17 k | 20 k |
+
+Kênh có Ads tạo 230/717 đơn (32%) · thực chi ÷ đơn từ Ads = 193 k; điện thoại + vãng lai 37%.
+Chi phí Meta / hội thoại: NJFB 29 k · NDC 52 k · NCB 801 k *(NCB chỉ 11 hội thoại trên 8,8 tr chi Meta)*.
+Tỷ trọng chi ↔ đơn: NCB 21% ↔ 16% · NDC 49% ↔ 42% · NJFB 31% ↔ 43%. Khách huỷ: NDC 18% · NJFB 10% · NCB 7%.
+Google Ads nhà hàng T11 chỉ chi 0,73 tr (T10: 6,8 tr) — số lấy từ Postgres M5.1, cần M5 xác nhận có phải cắt ngân sách thật.
 
 ---
 
