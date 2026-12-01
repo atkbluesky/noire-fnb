@@ -120,11 +120,20 @@ thành **một khung riêng cho mỗi nền tảng**, cố ý không dùng chung
 | Thẻ KPI | Người theo dõi cuối kỳ · ER từng nền tảng · nhịp đăng | `social.month` |
 | Tăng trưởng | Người theo dõi tăng thêm theo tháng, cột chồng theo nền tảng | `net_follow` |
 | Tiếp cận & ER | **Một biểu đồ cho mỗi nền tảng** — cột tiếp cận + đường ER | `audience` · `er` |
-| Bảng kênh | Từng (nền tảng × brand × page): follower, tăng, tiếp cận, ER | `social.page` |
+| Bảng kênh | Từng (nền tảng × brand × page) **trong kỳ đang chọn**: follower, tăng, tiếp cận, ER | `social.month` *(gộp trong view — xem dưới)* |
 | Top nội dung | Bài/video xếp theo tiếp cận, kèm ER và thời lượng xem | `social.post` |
 | Định dạng nào ăn | ER theo định dạng, xếp giảm dần | `social.format` |
 | Đối chiếu doanh thu | Người theo dõi tăng vs Net Sales trên cùng trục thời gian | `HUB_DATA.store_month` |
 | Chốt QA | #12 · #13 hiện ngay trên màn | `MKT_DATA.qa` |
+
+**Bảng Tổng Hợp Chi Tiết 5 Kênh — chạy theo kỳ (sửa 01/12/2026).** Trước đây bảng đọc `social.page` = tổng **mọi tháng đã nạp**
+(T7–T11) và chỉ lọc brand → chọn kỳ nào số cũng y nguyên, lệch với các biểu đồ phía trên. Nay `SocialView.tsx` gộp `social.month`
+đã lọc **kỳ + brand + tab nền tảng** theo (platform × brand × page), cùng luật với `build-data`: tiếp cận / tương tác / click / ghé trang
+cộng các tháng trong kỳ · `net_follow` chỉ cộng khi có tháng được đo (không thì `—`) · **follower là số tồn của tháng gần nhất có khai
+trong kỳ** (không cộng) · ER = tương tác của tháng có mẫu số ÷ tổng tiếp cận. Đối chiếu: kỳ T7–T11 ra đúng `social.page` cũ;
+kỳ T11 ra NDC 242.897 · ER 2,2% / NCB 176.496 · 3,2% / NJFB 75.551 · 2,8% / NEC 58.251 · 0,5%.
+- Kỳ T11 chỉ 4 dòng vì **TikTok T11 chưa nạp** (chip "4 KÊNH" là đúng, không phải lỗi).
+- Cột Follower của 4 fanpage vẫn `—`: loader chưa đọc cột follower tồn (xem ghi chú T11) — việc riêng ở tầng nạp số.
 
 **Trạng thái rỗng.** Khi chưa có `social_month`, màn hình hiện hợp đồng dữ liệu
 và hướng dẫn nộp — không dựng biểu đồ rỗng, không sinh số giả.
