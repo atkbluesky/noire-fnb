@@ -93,10 +93,11 @@ Chi phí ads luôn là chi phí **trong tháng**. Ở trục tháng diễn ra, C
 | **Kết quả theo nguồn** | 100% chồng chốt/đang theo/mất + bảng xếp theo DT chốt |
 | **Lịch doanh thu theo tháng diễn ra** | đã chốt + kỳ vọng còn treo, kể cả tháng tương lai |
 | **Vì sao mất lead** · **Loại sự kiện** | |
-| **Đọc số này thế nào cho đúng** | mọi giới hạn dữ liệu của kỳ đang chọn + danh sách chiến dịch được tính vào phễu |
 
-Bộ lọc: Brand (theo Outlet) · Từ/Đến (theo trục đang chọn) · nút *Tháng diễn ra tiệc / Tháng nhận lead* · nút *Tiệc & sự kiện / Gồm đặt bàn nhỏ*.
+Bộ lọc: Brand (theo Outlet) · Từ/Đến (theo trục đang chọn) · nút *Tháng diễn ra tiệc / Tháng nhận lead*.
 Lọc brand thì tầng Ads chỉ còn chiến dịch gắn brand đó; fanpage NEC chỉ hiện ở "Tất cả brand".
+
+> **Gọn giao diện (01/12/2026):** bỏ cụm nút *Tiệc & sự kiện / Gồm đặt bàn nhỏ* (màn hình luôn giữ lọc mặc định `seg === 'event'`, tách riêng đặt bàn nhỏ), bỏ dòng mô tả dưới tiêu đề thẻ *Phễu Marketing → Tiệc* và bỏ khung *Đọc số này thế nào cho đúng*.
 
 ## 6. Số T1–T8/2026 (tiệc & sự kiện, mọi brand) — tại 17/09/2026
 
