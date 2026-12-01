@@ -1,5 +1,16 @@
 # M5.1 · ADS AUTO — META MARKETING API + GOOGLE ADS API
 
+> **Cập nhật 01/12/2026 (lượt 3) — T11/2026 đủ tháng ✅:** đã cấp token Meta mới (`.env.local` + Vercel) — `ads-probe meta` ok
+> (`act_2529975070678277` · VND · Asia/Ho_Chi_Minh). Chạy lại `/api/ads/sync?from=2026-11-16&to=2026-11-30`: Meta 125 fetched · 149 upsert, Google 16 · 37, mart 72 dòng.
+> T11 trong DB: Meta **62.731.847 đ** (30/30 ngày) · Google **725.832 đ** · tổng **63,46 tr**. Đối chiếu Excel `2026-11_report.xlsx` 62.732.307 đ → lệch 460 đ (0,0007%) ✅.
+> Meta 21–22/11 chi **0 đ** (cả API lẫn Excel khớp tổng) — chiến dịch ngừng 2 ngày, cần team Digital xác nhận lý do (thanh toán / tạm dừng).
+> Biến môi trường Vercel chỉ áp cho **bản deploy mới** — cần Redeploy để cron `/api/ads/sync` (00:35 giờ VN) dùng token mới; kiểm tra bảng `ads_sync_run` sáng 02/12 xem có lượt cron Meta `ok`.
+
+> **Cập nhật 01/12/2026 (lượt 2):** token Meta vẫn hết hạn (`ads-probe meta` → OAuthException 190/463), nên DB Meta vẫn dừng ở 15/11.
+> Đã nạp export Excel Meta T11 đủ tháng: **62.732.307 đ** → phần Meta 16–30/11 còn thiếu trong DB ≈ **27,26 tr** (62,73 − 35,47).
+> Màn M5 và M4 Q4 đọc Meta từ API nên vẫn hiện T11 tới 15/11 cho tới khi cấp lại token và chạy `/api/ads/sync?from=2026-11-16&to=2026-11-30`.
+> Băng đối chiếu API vs Excel chỉ so tháng mà API đủ ngày → T11 sẽ tự được so sau lượt sync đó (kỳ vọng lệch < 0,5%).
+
 > **Cập nhật 01/12/2026 — nạp hết T11/2026: Google ✅ · Meta ⛔ token hết hạn.** Chạy `/api/ads/sync?from=2026-11-16&to=2026-11-30`:
 > Google ok (16 dòng fetched · 37 upsert) → Google T11 đủ 01–30/11 **725.832 đ** (16–30/11 chỉ 3.629 đ; chi thật chỉ 01–03/11).
 > Meta **lỗi `META_GRAPH_FAILED:400:190` — "Session has expired on 25-Nov-26"**: `META_ADS_SYSTEM_TOKEN` trong `.env.local` đã hết hạn,

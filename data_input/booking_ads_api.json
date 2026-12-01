@@ -39,8 +39,43 @@
      "result": 0
     }
    ]
+  },
+  "2026-11": {
+   "through": "2026-11-30",
+   "campaigns": [
+    {
+     "campaign": "NEC | Messages | 2026",
+     "page": "NEC",
+     "brand": "Không xác định",
+     "rkind": "msg",
+     "spend": 17489745,
+     "impr": 94823,
+     "clicks": 1360,
+     "result": 215
+    },
+    {
+     "campaign": "NEC | LikePage | 2026",
+     "page": "NEC",
+     "brand": "Không xác định",
+     "rkind": "like",
+     "spend": 1452577,
+     "impr": 40111,
+     "clicks": 28,
+     "result": 0
+    },
+    {
+     "campaign": "NEC | Engagement",
+     "page": "NEC",
+     "brand": "Không xác định",
+     "rkind": "engage",
+     "spend": 45046,
+     "impr": 178,
+     "clicks": 0,
+     "result": 0
+    }
+   ]
   }
  },
- "synced_through": "2026-10-31",
- "pulled_at": "2026-11-02T06:52:50.602Z"
+ "synced_through": "2026-11-30",
+ "pulled_at": "2026-12-01T09:16:30.049Z"
 }
