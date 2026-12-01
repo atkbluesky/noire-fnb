@@ -130,6 +130,12 @@ Ngoài Digital hiện `0` vì `NOIRE_Q4_ThucChi_2026.xlsx` **chưa có dòng nà
 nhưng **Meta lỗi `META_GRAPH_FAILED:190` — `META_ADS_SYSTEM_TOKEN` hết hạn 25/11/2026**, nên phần Meta 16–30/11 (ước ~35 tr theo nhịp 2,4 tr/ngày) chưa vào DB
 → giải ngân Digital T11 trên M4 đang thấp giả. Cấp lại token (Meta Business → System User) rồi chạy lại sync 16–30/11 là đủ, không cần sửa code.
 `NOIRE_Q4_ThucChi_2026.xlsx` vẫn 0 dòng; vẫn không có Promotion-AGG T9–T11 → Ngoài Digital vẫn `0` (chưa nhập).
+Theo export Excel Meta T11 (nạp 01/12, xem M5): Meta T11 đủ tháng 62,7 tr → Digital T11 thật **63,5 tr**, Digital Q4 thật tới hết T11 **132,3 tr** / 200 tr (66,2%).
+M4 Q4 đọc Digital từ API nên vẫn hiện 105,1 tr cho tới khi token Meta được cấp lại và sync 16–30/11.
+
+**Số thực tế hết T11/2026 — đủ tháng (01/12/2026, sau khi cấp lại token Meta và sync 16–30/11):** Digital Q4 **132,3 tr** / plan Q4 200,0 tr (**66,2%**)
+= T10 68,9 tr + T11 **63,5 tr** (Meta 62,73 tr · Google 726 k). Khớp export Excel Meta T11 (lệch 460 đ). Google T11 vẫn coi như dừng từ 04/11.
+Ngoài Digital vẫn `0` — `NOIRE_Q4_ThucChi_2026.xlsx` chưa có dòng nào, chưa có Promotion-AGG T9–T11.
 
 ## 7. Checklist nâng cấp
 

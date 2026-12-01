@@ -56,6 +56,10 @@ Vẫn cùng nguyên nhân với lần soát 15/11 (kỳ chạy · phạm vi cử
 (NOIRE Early Hours — Phở Bò · Brioche French Toast · Noire Corner, NTMK từ 19–22/11) · `NDC-2026-11-CASHVOUCHER` (Cash voucher 500K CMO, 24/11) ·
 `ALL-2026-11-10OFFGIFT` (10% Bath & Body Works, NTMK + SSV từ 23/11) — danh mục hiện có 15 chương trình mã `2026-11`, `unmapped` = 0.
 HĐ `NMT23214` đã được nguồn sửa về 2 khách (commit nạp T11 đủ tháng) → số khách brand T11 hết bị hỏng.
+Lượt `update.py` 16:15 (nạp Booking T11 + voucher iPOS tới 01/12) chạy lại `campaign.py` — số M7.2 T11 không đổi (2.369 HĐ · 1.096,3 tr, `unmapped` = 0, daily tới 30/11).
+Đã xuất `bao_cao/M7_2/M7.2_Viec_can_khai_bao_T11.2026.xlsx` (số POS tới 30/11): **799 việc** (663 THIẾU · 136 CẢNH BÁO) — **99 việc mới** so với bản T10
+(cột "Mới so với T10"; nhiều nhất `date_to` 28 · `content` 15 · `hypothesis` 15 · `lever_primary` 13 · `objective` 13), 15 việc của bản T10 đã được khai xong.
+Các việc `date_to` chính là nguồn lệch 7,1% ở trên — gửi file này cho team brand điền `Campaign_Tracking_2026.xlsx` rồi chạy lại `CAP_NHAT.bat`.
 
 ## ⓪b Kế hoạch M7.1 làm chuẩn so sánh · lọc theo quý *(23/09/2026)*
 

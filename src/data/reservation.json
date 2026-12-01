@@ -1,5 +1,5 @@
 {
- "built": "2026-12-01T04:20:43.268Z",
+ "built": "2026-12-01T09:23:15.227Z",
  "ads_items": [
   {
    "key": "meta",
@@ -951,9 +951,9 @@
    "days_month": 30,
    "orders": 717,
    "cancelled": 54,
-   "guests_store": 773914877,
+   "guests_store": 2249,
    "cancel_guests_store": 286,
-   "guests_daily": 773914698,
+   "guests_daily": 2070,
    "sources": [
     {
      "name": "Gọi đặt",
@@ -1099,7 +1099,7 @@
      "date": "2026-11-10",
      "orders": 31,
      "cancelled": 2,
-     "guests": 773912771
+     "guests": 143
     },
     {
      "date": "2026-11-11",
@@ -1268,7 +1268,7 @@
      "store": "NDC_NTMK",
      "brand": "NDC",
      "name": "NDC · 39 NTMK",
-     "guests": 773913165,
+     "guests": 537,
      "cancel_guests": 122
     },
     {
@@ -1332,7 +1332,7 @@
     {
      "name": "Số khách khớp (theo cửa hàng ↔ theo ngày)",
      "ok": false,
-     "detail": "773914877 khách theo cửa hàng (gồm 286 khách huỷ) ↔ 773914698 theo ngày — lệch 179. iPOS không ghi rõ trục ngày của từng báo cáo (ngày tạo hay ngày phục vụ) — tỷ trọng brand lấy theo báo cáo cửa hàng."
+     "detail": "2249 khách theo cửa hàng (gồm 286 khách huỷ) ↔ 2070 theo ngày — lệch 179. iPOS không ghi rõ trục ngày của từng báo cáo (ngày tạo hay ngày phục vụ) — tỷ trọng brand lấy theo báo cáo cửa hàng."
     },
     {
      "name": "Cửa hàng iPOS nhận ra hết",
@@ -1356,8 +1356,8 @@
   "2026-09": {
    "from": "2026-09-03",
    "to": "2026-09-30",
-   "synced_through": "2026-11-15",
-   "pulled_at": "2026-12-01T04:20:39.806Z",
+   "synced_through": "2026-11-30",
+   "pulled_at": "2026-12-01T09:23:13.507Z",
    "campaigns": [
     {
      "platform": "meta",
@@ -2177,8 +2177,8 @@
   "2026-10": {
    "from": "2026-10-01",
    "to": "2026-10-31",
-   "synced_through": "2026-11-15",
-   "pulled_at": "2026-12-01T04:20:42.247Z",
+   "synced_through": "2026-11-30",
+   "pulled_at": "2026-12-01T09:23:14.241Z",
    "campaigns": [
     {
      "platform": "meta",
@@ -3139,8 +3139,8 @@
   "2026-11": {
    "from": "2026-11-01",
    "to": "2026-11-30",
-   "synced_through": "2026-11-15",
-   "pulled_at": "2026-12-01T04:20:43.015Z",
+   "synced_through": "2026-11-30",
+   "pulled_at": "2026-12-01T09:23:14.984Z",
    "campaigns": [
     {
      "platform": "meta",
@@ -3148,12 +3148,12 @@
      "objective": "Tin nhắn",
      "funnel": "booking",
      "campaign": "NEC | Messages | 2026",
-     "spend": 10474730,
-     "spend_month": 10474730,
-     "impr": 54289,
-     "clicks": 2178,
+     "spend": 17489745,
+     "spend_month": 17489745,
+     "impr": 94823,
+     "clicks": 3859,
      "conv": 0,
-     "msgs": 108
+     "msgs": 215
     },
     {
      "platform": "meta",
@@ -3161,12 +3161,12 @@
      "objective": "Tin nhắn",
      "funnel": "store",
      "campaign": "NDC | Messages 2026",
-     "spend": 5096066,
-     "spend_month": 5096066,
-     "impr": 52025,
-     "clicks": 1658,
+     "spend": 9716072,
+     "spend_month": 9716072,
+     "impr": 95218,
+     "clicks": 3240,
      "conv": 0,
-     "msgs": 143
+     "msgs": 279
     },
     {
      "platform": "meta",
@@ -3174,12 +3174,12 @@
      "objective": "Tương tác",
      "funnel": "store",
      "campaign": "NCB | Engagement | 2026",
-     "spend": 4497696,
-     "spend_month": 4497696,
-     "impr": 156097,
-     "clicks": 3175,
+     "spend": 7901381,
+     "spend_month": 7901381,
+     "impr": 286798,
+     "clicks": 5684,
      "conv": 0,
-     "msgs": 5
+     "msgs": 7
     },
     {
      "platform": "meta",
@@ -3187,12 +3187,12 @@
      "objective": "Tương tác",
      "funnel": "store",
      "campaign": "NDC | Engagement 2026 -1",
-     "spend": 3799729,
-     "spend_month": 3799729,
-     "impr": 137648,
-     "clicks": 3026,
+     "spend": 7729489,
+     "spend_month": 7729489,
+     "impr": 302282,
+     "clicks": 6117,
      "conv": 0,
-     "msgs": 1
+     "msgs": 2
     },
     {
      "platform": "meta",
@@ -3200,12 +3200,12 @@
      "objective": "Tin nhắn",
      "funnel": "store",
      "campaign": "NJFB | Messages 2026",
-     "spend": 3305185,
-     "spend_month": 3305185,
-     "impr": 36094,
-     "clicks": 835,
+     "spend": 6262243,
+     "spend_month": 6262243,
+     "impr": 72741,
+     "clicks": 1719,
      "conv": 0,
-     "msgs": 79
+     "msgs": 152
     },
     {
      "platform": "meta",
@@ -3213,12 +3213,12 @@
      "objective": "Tin nhắn",
      "funnel": "store",
      "campaign": "NJFB | Messages | Local SSV Điện Biên Phủ | 27.05.2026",
-     "spend": 2245882,
-     "spend_month": 2245882,
-     "impr": 35589,
-     "clicks": 1091,
+     "spend": 4291019,
+     "spend_month": 4291019,
+     "impr": 75537,
+     "clicks": 2227,
      "conv": 0,
-     "msgs": 155
+     "msgs": 314
     },
     {
      "platform": "meta",
@@ -3226,12 +3226,12 @@
      "objective": "Tương tác",
      "funnel": "store",
      "campaign": "NJFB | Engagement | 2026-1",
-     "spend": 1520869,
-     "spend_month": 1520869,
-     "impr": 13001,
-     "clicks": 947,
+     "spend": 2923133,
+     "spend_month": 2923133,
+     "impr": 38494,
+     "clicks": 1727,
      "conv": 0,
-     "msgs": 0
+     "msgs": 1
     },
     {
      "platform": "meta",
@@ -3239,12 +3239,12 @@
      "objective": "Tin nhắn",
      "funnel": "store",
      "campaign": "NDC | Messages | Mass HCM | 25.05.2026",
-     "spend": 1496543,
-     "spend_month": 1496543,
-     "impr": 11699,
-     "clicks": 399,
+     "spend": 2869825,
+     "spend_month": 2869825,
+     "impr": 24505,
+     "clicks": 786,
      "conv": 0,
-     "msgs": 61
+     "msgs": 127
     },
     {
      "platform": "meta",
@@ -3252,10 +3252,10 @@
      "objective": "Khác",
      "funnel": "booking",
      "campaign": "NEC | LikePage | 2026",
-     "spend": 1335030,
-     "spend_month": 1335030,
-     "impr": 39367,
-     "clicks": 759,
+     "spend": 1452577,
+     "spend_month": 1452577,
+     "impr": 40111,
+     "clicks": 826,
      "conv": 0,
      "msgs": 0
     },
@@ -3265,12 +3265,12 @@
      "objective": "Khác",
      "funnel": "store",
      "campaign": "NCB - Like Fanpage",
-     "spend": 797972,
-     "spend_month": 797972,
-     "impr": 49917,
-     "clicks": 4349,
+     "spend": 912692,
+     "spend_month": 912692,
+     "impr": 57361,
+     "clicks": 5039,
      "conv": 0,
-     "msgs": 3
+     "msgs": 4
     },
     {
      "platform": "meta",
@@ -3278,10 +3278,10 @@
      "objective": "Khác",
      "funnel": "store",
      "campaign": "NDC | LikeFanpage 2026",
-     "spend": 756208,
-     "spend_month": 756208,
-     "impr": 51055,
-     "clicks": 1302,
+     "spend": 880977,
+     "spend_month": 880977,
+     "impr": 59669,
+     "clicks": 1567,
      "conv": 0,
      "msgs": 0
     },
@@ -3291,10 +3291,10 @@
      "objective": "Khác",
      "funnel": "store",
      "campaign": "NDC-39NTMK-Performance Max Local -21.08.26",
-     "spend": 350113,
-     "spend_month": 350113,
-     "impr": 7494,
-     "clicks": 355,
+     "spend": 352386,
+     "spend_month": 352386,
+     "impr": 7634,
+     "clicks": 363,
      "conv": 169,
      "msgs": 0
     },
@@ -3304,10 +3304,10 @@
      "objective": "Khác",
      "funnel": "store",
      "campaign": "NCB-SKC-Performance Max Local -19.08.26",
-     "spend": 319342,
-     "spend_month": 319342,
-     "impr": 8162,
-     "clicks": 543,
+     "spend": 320698,
+     "spend_month": 320698,
+     "impr": 8257,
+     "clicks": 551,
      "conv": 209,
      "msgs": 0
     },
@@ -3317,10 +3317,10 @@
      "objective": "Khác",
      "funnel": "store",
      "campaign": "NJFB - Like Fanpage",
-     "spend": 146036,
-     "spend_month": 146036,
-     "impr": 5552,
-     "clicks": 191,
+     "spend": 257648,
+     "spend_month": 257648,
+     "impr": 11659,
+     "clicks": 364,
      "conv": 0,
      "msgs": 0
     },
@@ -3332,9 +3332,22 @@
      "campaign": "NDC-Berkley-Performance Max Local-13.08.26",
      "spend": 45084,
      "spend_month": 45084,
-     "impr": 2079,
+     "impr": 2088,
      "clicks": 128,
      "conv": 37,
+     "msgs": 0
+    },
+    {
+     "platform": "meta",
+     "brand": "NEC",
+     "objective": "Tương tác",
+     "funnel": "booking",
+     "campaign": "NEC | Engagement",
+     "spend": 45046,
+     "spend_month": 45046,
+     "impr": 178,
+     "clicks": 10,
+     "conv": 0,
      "msgs": 0
     },
     {
@@ -3345,7 +3358,7 @@
      "campaign": "NJFB-Crest-Performance Max Local -12.08.26",
      "spend": 7663,
      "spend_month": 7663,
-     "impr": 757,
+     "impr": 758,
      "clicks": 38,
      "conv": 8,
      "msgs": 0
@@ -3711,6 +3724,360 @@
      "brand": "NJFB",
      "funnel": "store",
      "spend": 558501
+    },
+    {
+     "date": "2026-11-16",
+     "brand": "NCB",
+     "funnel": "store",
+     "spend": 373446
+    },
+    {
+     "date": "2026-11-16",
+     "brand": "NDC",
+     "funnel": "store",
+     "spend": 870166
+    },
+    {
+     "date": "2026-11-16",
+     "brand": "NEC",
+     "funnel": "booking",
+     "spend": 957533
+    },
+    {
+     "date": "2026-11-16",
+     "brand": "NJFB",
+     "funnel": "store",
+     "spend": 616372
+    },
+    {
+     "date": "2026-11-17",
+     "brand": "NCB",
+     "funnel": "store",
+     "spend": 353545
+    },
+    {
+     "date": "2026-11-17",
+     "brand": "NDC",
+     "funnel": "store",
+     "spend": 857735
+    },
+    {
+     "date": "2026-11-17",
+     "brand": "NEC",
+     "funnel": "booking",
+     "spend": 725867
+    },
+    {
+     "date": "2026-11-17",
+     "brand": "NJFB",
+     "funnel": "store",
+     "spend": 482833
+    },
+    {
+     "date": "2026-11-18",
+     "brand": "NCB",
+     "funnel": "store",
+     "spend": 258616
+    },
+    {
+     "date": "2026-11-18",
+     "brand": "NDC",
+     "funnel": "store",
+     "spend": 871639
+    },
+    {
+     "date": "2026-11-18",
+     "brand": "NEC",
+     "funnel": "booking",
+     "spend": 457905
+    },
+    {
+     "date": "2026-11-18",
+     "brand": "NJFB",
+     "funnel": "store",
+     "spend": 531072
+    },
+    {
+     "date": "2026-11-19",
+     "brand": "NCB",
+     "funnel": "store",
+     "spend": 232739
+    },
+    {
+     "date": "2026-11-19",
+     "brand": "NDC",
+     "funnel": "store",
+     "spend": 716002
+    },
+    {
+     "date": "2026-11-19",
+     "brand": "NEC",
+     "funnel": "booking",
+     "spend": 363783
+    },
+    {
+     "date": "2026-11-19",
+     "brand": "NJFB",
+     "funnel": "store",
+     "spend": 469454
+    },
+    {
+     "date": "2026-11-20",
+     "brand": "NCB",
+     "funnel": "store",
+     "spend": 110814
+    },
+    {
+     "date": "2026-11-20",
+     "brand": "NDC",
+     "funnel": "store",
+     "spend": 341071
+    },
+    {
+     "date": "2026-11-20",
+     "brand": "NEC",
+     "funnel": "booking",
+     "spend": 202372
+    },
+    {
+     "date": "2026-11-20",
+     "brand": "NJFB",
+     "funnel": "store",
+     "spend": 189671
+    },
+    {
+     "date": "2026-11-21",
+     "brand": "NCB",
+     "funnel": "store",
+     "spend": 61
+    },
+    {
+     "date": "2026-11-21",
+     "brand": "NDC",
+     "funnel": "store",
+     "spend": 277
+    },
+    {
+     "date": "2026-11-21",
+     "brand": "NEC",
+     "funnel": "booking",
+     "spend": 0
+    },
+    {
+     "date": "2026-11-21",
+     "brand": "NJFB",
+     "funnel": "store",
+     "spend": 0
+    },
+    {
+     "date": "2026-11-22",
+     "brand": "NDC",
+     "funnel": "store",
+     "spend": 0
+    },
+    {
+     "date": "2026-11-22",
+     "brand": "NEC",
+     "funnel": "booking",
+     "spend": 0
+    },
+    {
+     "date": "2026-11-22",
+     "brand": "NJFB",
+     "funnel": "store",
+     "spend": 0
+    },
+    {
+     "date": "2026-11-23",
+     "brand": "NCB",
+     "funnel": "store",
+     "spend": 173826
+    },
+    {
+     "date": "2026-11-23",
+     "brand": "NDC",
+     "funnel": "store",
+     "spend": 768769
+    },
+    {
+     "date": "2026-11-23",
+     "brand": "NEC",
+     "funnel": "booking",
+     "spend": 474038
+    },
+    {
+     "date": "2026-11-23",
+     "brand": "NJFB",
+     "funnel": "store",
+     "spend": 527212
+    },
+    {
+     "date": "2026-11-24",
+     "brand": "NCB",
+     "funnel": "store",
+     "spend": 304323
+    },
+    {
+     "date": "2026-11-24",
+     "brand": "NDC",
+     "funnel": "store",
+     "spend": 990744
+    },
+    {
+     "date": "2026-11-24",
+     "brand": "NEC",
+     "funnel": "booking",
+     "spend": 667736
+    },
+    {
+     "date": "2026-11-24",
+     "brand": "NJFB",
+     "funnel": "store",
+     "spend": 568743
+    },
+    {
+     "date": "2026-11-25",
+     "brand": "NCB",
+     "funnel": "store",
+     "spend": 296923
+    },
+    {
+     "date": "2026-11-25",
+     "brand": "NDC",
+     "funnel": "store",
+     "spend": 869754
+    },
+    {
+     "date": "2026-11-25",
+     "brand": "NEC",
+     "funnel": "booking",
+     "spend": 645417
+    },
+    {
+     "date": "2026-11-25",
+     "brand": "NJFB",
+     "funnel": "store",
+     "spend": 562152
+    },
+    {
+     "date": "2026-11-26",
+     "brand": "NCB",
+     "funnel": "store",
+     "spend": 287484
+    },
+    {
+     "date": "2026-11-26",
+     "brand": "NDC",
+     "funnel": "store",
+     "spend": 835190
+    },
+    {
+     "date": "2026-11-26",
+     "brand": "NEC",
+     "funnel": "booking",
+     "spend": 669788
+    },
+    {
+     "date": "2026-11-26",
+     "brand": "NJFB",
+     "funnel": "store",
+     "spend": 542951
+    },
+    {
+     "date": "2026-11-27",
+     "brand": "NCB",
+     "funnel": "store",
+     "spend": 312637
+    },
+    {
+     "date": "2026-11-27",
+     "brand": "NDC",
+     "funnel": "store",
+     "spend": 889918
+    },
+    {
+     "date": "2026-11-27",
+     "brand": "NEC",
+     "funnel": "booking",
+     "spend": 568641
+    },
+    {
+     "date": "2026-11-27",
+     "brand": "NJFB",
+     "funnel": "store",
+     "spend": 563455
+    },
+    {
+     "date": "2026-11-28",
+     "brand": "NCB",
+     "funnel": "store",
+     "spend": 307608
+    },
+    {
+     "date": "2026-11-28",
+     "brand": "NDC",
+     "funnel": "store",
+     "spend": 713164
+    },
+    {
+     "date": "2026-11-28",
+     "brand": "NEC",
+     "funnel": "booking",
+     "spend": 391566
+    },
+    {
+     "date": "2026-11-28",
+     "brand": "NJFB",
+     "funnel": "store",
+     "spend": 523502
+    },
+    {
+     "date": "2026-11-29",
+     "brand": "NCB",
+     "funnel": "store",
+     "spend": 294103
+    },
+    {
+     "date": "2026-11-29",
+     "brand": "NDC",
+     "funnel": "store",
+     "spend": 783895
+    },
+    {
+     "date": "2026-11-29",
+     "brand": "NEC",
+     "funnel": "booking",
+     "spend": 565158
+    },
+    {
+     "date": "2026-11-29",
+     "brand": "NJFB",
+     "funnel": "store",
+     "spend": 541957
+    },
+    {
+     "date": "2026-11-30",
+     "brand": "NCB",
+     "funnel": "store",
+     "spend": 213636
+    },
+    {
+     "date": "2026-11-30",
+     "brand": "NDC",
+     "funnel": "store",
+     "spend": 541765
+    },
+    {
+     "date": "2026-11-30",
+     "brand": "NEC",
+     "funnel": "booking",
+     "spend": 487804
+    },
+    {
+     "date": "2026-11-30",
+     "brand": "NJFB",
+     "funnel": "store",
+     "spend": 396697
     }
    ]
   }

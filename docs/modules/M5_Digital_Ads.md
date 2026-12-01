@@ -10,6 +10,13 @@
 | **Giai đoạn** | P7 |
 | **Trạng thái** | ⚠️ **Meta ✅ · Google ✅ *(T7 + T8/2026)* · Zalo ⛔ chưa có dữ liệu** |
 
+> **Nhánh Excel T11/2026 (01/12/2026):** nạp `01_Meta_Ads/2026-11_report.xlsx` (kỳ 01–30/11, 13 chiến dịch cấp campaign) và
+> `02_Google_Ads/Tháng 11.2026/` bằng `build_month.py 2026-11 --parts=meta,google`. Meta T11 đủ tháng **62.732.307 đ**
+> (NDC 21,2 tr · NJFB 13,7 tr · NCB 8,8 tr · `Không xác định` 19,0 tr = toàn bộ page Tiệc `NEC`, vì nhánh Excel chưa có mã NEC — chốt QA #10 vì thế lên 11,9%).
+> Google Excel **725.821 đ** — khớp API 725.832 đ. Màn M5 **không** hiện số Excel này (Meta chỉ đọc API — xem M5_1 đầu file); dùng để đối chiếu.
+> File `2026-10_content.xlsx` thả cùng lượt thực chất là số **01–30/11** (đặt nhầm tên tháng) — loader không đọc file `_content` nên không ảnh hưởng.
+> Sau khi cấp lại token Meta (cùng ngày), API T11 = 62.731.847 đ → khớp Excel trong 0,0007%; màn M5 đã có Meta đủ 01–30/11.
+
 > 📡 **Nâng cấp đang dựng — [`M5_1_Ads_Auto.md`](M5_1_Ads_Auto.md)**
 > Tài liệu này mô tả nhánh **Excel** (export tay → `scripts/build-data.mjs` → `src/data/data_mkt.json`),
 > hiện là nguồn đang chạy. M5.1 thêm nhánh **API** (Meta Marketing API + Google Ads API → PostgreSQL,

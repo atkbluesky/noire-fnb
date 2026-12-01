@@ -181,6 +181,43 @@ không so sánh trực tiếp với reach các tháng lấy số cả kỳ. Có 
 
 **Chữ trên màn hình (05/11/2026):** bỏ chữ "ghi sổ" ở M10 (thẻ KPI, tầng phễu, tooltip, ghi chú) — nhãn là "Lead MKT", tỷ lệ hiện "% so với liên hệ"; tầng Chốt tiệc chỉ ghi `Confirmed`, bỏ đoạn "· còn N đang theo".
 
+## 6e. Cập nhật T11/2026 (01/12/2026)
+
+**Sổ Sales** `NOIRE_Booking_Dashboard_T11.2026.xlsx.xlsx` (tên file có đuôi `.xlsx` lặp, loader vẫn nhận vì khớp `*Booking*.xlsx` và là file mới nhất) —
+693 lead (111 đặt bàn nhỏ tách riêng), sheet `Sales Info` cùng cột với T10. Chốt QA giữ **16/18** (#8, #10 đỏ từ trước); tsc sạch.
+
+**Chi phí ads T11** — sheet `ads_campaign_detail` đã có dòng booking T11 nên file Meta thắng API (API M5.1 cũng đã kéo tới 30/11, lệch 30 đ):
+`NEC | Messages | 2026` 17,49 tr · 215 hội thoại + `NEC | LikePage | 2026` 1,45 tr + `NEC | Engagement` 45 k = **18,99 tr**.
+
+**Fanpage NEC T11** (M6): 139.351 lượt xem · 58.251 người xem · 4.467 truy cập · 1.455 click · 683 theo dõi mới · **225 người liên hệ · 224 hội thoại**
+→ hội thoại từ ads 215 ÷ 224 = **96%**.
+
+**T11 trên màn hình (tiệc & sự kiện, tất cả brand):**
+
+| Trục | Mọi nguồn | MKT | CPL · ROAS |
+|---|---|---|---|
+| Tháng diễn ra tiệc (mặc định) | 62 lead · 19 chốt · **731,6 tr** | 37 lead · 2 chốt · 65,1 tr | 513 k · 3,4× |
+| Tháng nhận lead | 120 lead · 20 chốt · 46 đang theo · 54 mất · 550,2 tr | **101 lead** · 4 chốt · 46 đang theo · 158,4 tr | 188 k · 8,3× |
+
+Lead MKT nhận T11 = 101 ÷ 215 hội thoại ads ≈ **47%** (T10: 57 ÷ 137 ≈ 42%). 6 lead nhận 01/12 → sinh `data_input/monthly/2026-12.xlsx` (chỉ có booking).
+
+**Sổ mới đổi số tháng cũ** (tháng nhận lead, tiệc & sự kiện): T12/2025 45 → 49 lead, 125,2 → 140,2 tr · T1 293,8 → 343,8 tr (+1 tiệc MKT 50 tr) ·
+T6 8 → 10 lead, 40,7 → 96,4 tr · T9 58 → 56 lead, 275,6 → 266,2 tr · **T10 74 → 79 lead, 19 → 20 chốt, 335,5 → 491,6 tr** (MKT 46,0 → 76,8 tr; đang theo 37 → 21, mất 18 → 38).
+Trục tháng diễn ra T10 giữ 60 lead · 24 chốt · 359,5 tr · MKT 33 / 7 / 101,7 tr.
+
+**Sheet `Dashboard Booking` của sổ T11 sai từ T11 trở đi — không dùng để đối chiếu:** sheet `Validation` vỡ công thức từ dòng ~631 (`#REF!`)
+và lệch dòng ở 634–644, nên T11 hiện 61 lead / MKT 36 (loader 62 / 37) và T12 hiện 36 lead trong khi `Sales Info` có 50 dòng tiệc T12.
+Hai cột khớp đúng: T11 19 chốt · 731,6 tr · MKT 2 chốt · 65,1 tr.
+
+Lỗi sổ Sales — báo nguồn sửa:
+
+- **55 lead Lost/Tentative có số ở Closed Revenue** (1,01 tỷ; T10 là 21) — lead mới nhìn như cột Closed Revenue copy Expected. Loader chỉ tính Confirmed nên số không sai, nhưng sổ cần xoá.
+- **32 lead Confirmed chưa nhập Closed Revenue.**
+- Lead nhận T11: 18 trống `Lead ID` · 25 trống `Outlet` · 14 trống `Status` (tính là đang theo) · **121/121 trống `Event Type`** · cột `Year` trống hoặc `#VALUE!` nhiều dòng.
+- `261104-0561`: nhận 04/11/2026 nhưng ngày sự kiện 11/08/2026 → loader đảo ngày nhận thành 11/04 (T4). Nhiều khả năng ngày sự kiện gõ đảo (08/11) — Sales soát lại.
+- `LEAD-0218`: chỉ có Input Date 2026-12-07, các cột khác trống — dòng rác.
+- Outlet `NOIRE` ×2 · `NOIRE JFB` vẫn chưa khai ở `dim_store.aliases`.
+
 ## 7. Còn thiếu
 
 | Thiếu | Hệ quả | Cách lấp |
