@@ -55,7 +55,7 @@ nhãn `vs T8/26`. Đã sửa lỗi thẻ Tổng khách luôn ghép dấu `+` k�
 
 > **Soát 16/11/2026 — T11/2026 tới 15/11:** chưa có `CRM khách hàng T11.2026.xlsx` nên khối CRM iPOS vẫn dừng ở T10
 > (chọn kỳ T11 thì thẻ hiện số T10, so `vs T9/26`). Phần lấy từ POS đã có T11: nhận diện khách **16,7%** (894 / 5.341 HĐ có SĐT).
-> Cần xuất file CRM iPOS 01–15/11 (hoặc đủ tháng) thả vào `04_CRM/06_CRM_Khach_Hang/`.
+> → **Đã nạp đủ tháng 01/12/2026** — xem §8d.
 
 Khối đầu màn M8 (`src/views/crm/CRMCustomerSection.tsx`) đọc `crm_*` trong `data_mkt.json`, dựng bởi
 `tools/crm_reader.py` (phần `crm` của `tools/build_month.py`):
@@ -171,3 +171,27 @@ dựng lại file theo bố cục T9, dừng nếu các tổng trong file không
 `update.py` đổi file `S27` chỉ dựng phần `crm`, bỏ phần `member` (cùng lỗi `_part_map` ghi ở M8.1) → dựng tay:
 `python tools/build_month.py <tháng> --parts=member,crm` rồi `node scripts/build-data.mjs`.
 Nguồn cần sửa: dòng `IFC Signature by Noire` ở sheet Doanh thu thành viên có Giảm giá 292.500 nhưng trống Doanh thu.
+
+### 8d. T11/2026 đủ tháng — export thẳng từ crm.ipos.vn (01/12/2026)
+
+Kỳ **01/11 – 30/11/2026**, lấy 6 báo cáo trong mục *Báo cáo* của crm.ipos.vn (Doanh thu thành viên · Biến động khách hàng ·
+Phản hồi khách hàng · Voucher · Bức tranh khách hàng · So sánh nhóm khách) bằng đúng số trang trả về — **không ước tính từ biểu đồ**.
+Dựng thành `CRM khách hàng T11.2026.xlsx` theo **bố cục T9** (4 sheet `1.`–`4.` + phụ lục) nên **không cần `crm_normalize.py`**,
+`crm_reader.py` đọc không cảnh báo. Không sửa code.
+
+| Khối | T11/2026 | so T10 |
+|---|---|---|
+| Đăng ký mới | 749 *(Σ 30 ngày khớp)* | 880 |
+| Lượt chi tiêu | 1.708 = 708 lần đầu · 94 lần 2 · 906 từ 3 lần *(Σ 8 cửa hàng khớp)* | 1.843 |
+| DT thành viên | 1,518 tỷ · giảm 118,4 tr · 1.708 HĐ *(= lượt chi tiêu)* | 1,714 tỷ |
+| Lên hạng | 472 khách *(Bronze→Silver 434)* + giao dịch theo hạng 6 nhóm | 579 |
+| Voucher | **6.917 phát · 3.122 dùng** · DT trước giảm 1,975 tỷ · chi phí giảm 347,3 tr · 10 chi nhánh *(Σ chi nhánh = Σ 72 chương trình)* | T10 không nạp |
+| Ảnh chụp luỹ kế | 4.541 khách · 9,02 tỷ · 15.822 HĐ · 3 phân khúc | 3.812 |
+| Nhân khẩu học · kênh · mức chi tiêu | **số khách thật** (17 dòng `crm_dist`) | T10 không nạp |
+
+- **Voucher cùng phạm vi T6–T9** (mọi voucher dùng tại quầy, có DT trước/sau giảm) → `crm_month.v_*` có lại số, `v_issued` = 6.917.
+  Phát hành gồm cả chương trình không gắn cửa hàng (3 chương trình *btaskee Reward* 3.300 mã) nên Σ phát hành theo chi nhánh (2.709) < tổng.
+- **Ảnh chụp luỹ kế chụp lúc 01/12/2026** (trang iPOS không có bộ lọc ngày) — lẫn khách phát sinh sáng 01/12. Nhóm tuổi `35-44` iPOS trả rỗng → không ghi.
+- Phụ lục trong file (bộ đọc bỏ qua): voucher theo 72 chương trình · So sánh nhóm khách (không quay lại 7/14/30/90/180 ngày, giới tính/tuổi/chi tiêu theo nhóm) · Phản hồi (1 đánh giá 5★ SKC).
+- Giao dịch theo hạng (Σ 3.811) **khác** lượt chi tiêu (1.708) — số iPOS trả như vậy, giữ nguyên, không so trực tiếp.
+- Dựng: `python tools/build_month.py 2026-11 --parts=member,crm` rồi `node scripts/build-data.mjs` (chốt QA giữ 16/18 — #8, #10 đỏ từ trước).

@@ -1047,7 +1047,7 @@ page NEC → sửa page = **NDC**, giữ `funnel = booking`, `mapping_locked = t
 
 ### 9.2 Mục tiêu dữ liệu — mỗi khối trả lời MỘT câu hỏi
 
-Câu hỏi in ngay trên màn hình, dưới tiêu đề từng tầng/khối. Khối nào không trả lời được câu gì thì không có mặt.
+Khối nào không trả lời được câu gì thì không có mặt. *(Cập nhật 01/12/2026: 3 dòng `Câu hỏi:` và dòng ghi chú phụ dưới `TierHeader` của Tầng 1 · Tầng 2 · Tầng 3 đã gỡ khỏi giao diện `AdsDashboard.tsx` để tiêu đề gọn hơn; giữ bảng dưới làm tài liệu thiết kế.)*
 
 | Tầng | Câu hỏi |
 |---|---|
