@@ -407,10 +407,38 @@ export const SocialView: React.FC = () => {
   };
 
   /* ── 3. Danh sách 5 kênh (4 Fanpages + 1 TikTok) ──────────────────── */
-  const pageRows = S.page.filter(r => brandMatches(r.brand)).filter(r => {
-    if (platformTab === 'ALL') return true;
-    return r.platform === platformTab;
-  });
+  /* Dựng từ `rows` (social_month đã lọc KỲ + brand + tab nền tảng), KHÔNG dùng `S.page` —
+     `S.page` là tổng mọi tháng đã nạp nên bảng không đổi khi chọn kỳ (sửa 01/12/2026).
+     Cùng luật với build-data: follower là số TỒN → lấy tháng gần nhất có khai trong kỳ, không cộng;
+     ô trống ≠ 0 (net_follow · liên hệ · tin nhắn chỉ cộng khi có ít nhất một tháng được đo);
+     ER = tương tác của các tháng có mẫu số ÷ tổng tiếp cận. */
+  const pageRows: SocialPage[] = (() => {
+    const groups = new Map<string, typeof rows>();
+    for (const r of rows) {
+      const k = JSON.stringify([r.platform, r.brand, r.page ?? '']);
+      groups.set(k, [...(groups.get(k) ?? []), r]);
+    }
+    return [...groups.values()].map(rs => {
+      const f = rs[0];
+      const sorted = [...rs].sort((a, b) => a.month.localeCompare(b.month));
+      const lastFollow = [...sorted].reverse().find(r => r.followers != null);
+      const audience = sumOf(rs, r => r.audience);
+      const anyOf = (g: (r: typeof f) => number | null) => rs.some(r => g(r) != null) ? sumOf(rs, g) : null;
+      return {
+        platform: f.platform, brand: f.brand, page: f.page ?? null, unit: f.unit,
+        followers: lastFollow?.followers ?? null,
+        net_follow: anyOf(r => r.net_follow),
+        audience,
+        engage: sumOf(rs, r => r.engage),
+        posts: sumOf(rs, r => r.posts),
+        spend: sumOf(rs, r => r.spend),
+        clicks: sumOf(rs, r => r.clicks),
+        profile_views: sumOf(rs, r => r.profile_views),
+        er: audience ? sumOf(rs.filter(r => r.audience), r => r.engage) / audience : null,
+        months: rs.length,
+      } as SocialPage;
+    }).sort((a, b) => b.audience - a.audience);
+  })();
 
   const pageColumns: Column<SocialPage>[] = [
     {
@@ -980,7 +1008,7 @@ export const SocialView: React.FC = () => {
       {/* Bảng Chi Tiết Hiệu Suất 5 Kênh */}
       <Card
         title="Bảng Tổng Hợp Chi Tiết 5 Kênh Social"
-        description="Số liệu tích luỹ và hiệu quả vận hành của 4 Fanpage Facebook và 1 Kênh TikTok Official."
+        description="Số liệu của kỳ đang chọn (cộng các tháng trong kỳ) cho 4 Fanpage Facebook và 1 Kênh TikTok Official. Follower là số tồn của tháng gần nhất có khai trong kỳ."
         chip={`${pageRows.length} KÊNH HOẠT ĐỘNG`}
       >
         <DataTable
