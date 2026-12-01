@@ -60,6 +60,9 @@ MỘT danh mục chương trình, nên một chương trình chỉ có một mã
 Nạp T11/2026 tới 15/11 (16/11/2026) từ `accounting_sale ngày 15.T11.2026.xlsx`: Thương mại 593,1 tr · Loyalty 27,3 tr · Đối tác 91,0 tr
 (Aggregator 90,6 tr) · CSKH 2,8 tr · Nội bộ 147,4 tr — tổng CTKM & đối tác 861,6 tr = 26,0% DT brand 3,32 tỷ.
 
+Nạp **đủ T11/2026 (01–30/11)** (01/12/2026) từ `accounting_sale T11.2026.xlsx` qua `update.py`: Thương mại 1.138,3 tr · Loyalty 32,1 tr · Đối tác 193,4 tr
+(Aggregator 190,9 tr · Partner 2,5 tr) · CSKH 7,5 tr · Nội bộ 336,2 tr — tổng CTKM & đối tác 1.707,5 tr = 28,1% DT brand 6,07 tỷ (T10: 1.536,9 tr = 26,0%).
+
 Đối soát 17/09/2026: NDC tháng 8 trên file hoá đơn gốc chỉ có một CTKM review là `BERKLEY - GOOGLE REVIEW`
 (68 hoá đơn, The Berkley) — khớp 100% với `fact_promo_day`. NDC_NTMK không có CTKM Google Review trong T8.
 
