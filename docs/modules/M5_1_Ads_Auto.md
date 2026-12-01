@@ -1,5 +1,12 @@
 # M5.1 · ADS AUTO — META MARKETING API + GOOGLE ADS API
 
+> **Cập nhật 01/12/2026 — nạp hết T11/2026: Google ✅ · Meta ⛔ token hết hạn.** Chạy `/api/ads/sync?from=2026-11-16&to=2026-11-30`:
+> Google ok (16 dòng fetched · 37 upsert) → Google T11 đủ 01–30/11 **725.832 đ** (16–30/11 chỉ 3.629 đ; chi thật chỉ 01–03/11).
+> Meta **lỗi `META_GRAPH_FAILED:400:190` — "Session has expired on 25-Nov-26"**: `META_ADS_SYSTEM_TOKEN` trong `.env.local` đã hết hạn,
+> nên Meta trong DB vẫn dừng ở 15/11 (**35.471.946 đ**) — M5 kỳ T11 thiếu 15 ngày Meta, ACR / chi Tiệc / chi brand T11 đều thấp giả.
+> Không có export Excel `2026-11_report.xlsx` để thay. Việc cần làm: cấp token mới (nên là token System User **không hết hạn**), cập nhật
+> `.env.local` + biến môi trường Vercel, rồi chạy lại sync `from=2026-11-16&to=2026-11-30`. DB trước lượt này Meta tới 15/11, Google tới 27/11 → cron production vẫn chưa kéo Meta.
+
 > **Cập nhật 16/11/2026 — T11/2026 tới 15/11:** đã chạy `/api/ads/sync?from=2026-11-01&to=2026-11-15` (Meta 168 dòng fetched · Google 33).
 > Chi 01–15/11: Meta **35.471.946 đ** (15/15 ngày có chi) · Google **722.203 đ** · tổng 36,2 tr, +10,9% so 17–31/10. Tiệc 11,8 tr (33,3% chi Meta).
 > DB trước lượt này chỉ tới 31/10 → cron production `/api/ads/sync` vẫn chưa chạy (như lần soát 14/10 và 02/11). Cần team Digital xác nhận:

@@ -48,6 +48,15 @@ Phần lớn lệch do chương trình `campaign_seed --merge` tạo ở T10 cò
 Lượt nạp này `--merge` thêm 5 chương trình mới từ POS T11: `NCB-2026-11-CBOFFICE` (CB - Office Exclusive) · `NJFB-2026-11-WEEKLYOFFER` / `…2` / `…3` (Weekly Offer CN · T2–T3 · T5) · `NJFB-2026-11-CRESTGIAM15` (giảm 15% tiệc Ms. Dung).
 Thẻ GUEST hiện `0,0%` khách brand vì số khách brand T11 bị HĐ `NMT23214` (773,9 triệu khách) làm hỏng — xem M0 §5.
 
+**Soát đủ T11/2026 01–30/11 (01/12/2026):** M7.2 **2.369 HĐ · 1.096,3 tr** (40 CT có HĐ) so với `fact_promo_day` bỏ INTERNAL 2.483 HĐ · 1.180,4 tr — lệch 114 HĐ · 84,1 tr (7,1%).
+Vẫn cùng nguyên nhân với lần soát 15/11 (kỳ chạy · phạm vi cửa hàng ở ô nhập tay, tool không tự sửa):
+`NJFB-2026-10-MONTHLYSETLUCH` (`date_to` 31/10 — 18 HĐ · 31,7 tr) · `NJFB-2026-10-RESIDENT` (chỉ khai SSV — POS 14 HĐ, M7.2 tính 4 · 17,7 tr) ·
+`NCB-2026-10-CBOFFICE` (`date_to` 31/10 — 40 HĐ · 8,9 tr) · `ALL-2026-03-CASHVOUCHER` (ENDED — 2 HĐ · 6,7 tr) · `NCB-2026-01-BUDDYVOUCHER` (ENDED 28/08 — 8 HĐ · 3,1 tr).
+`campaign_seed --merge` (lượt `update.py` 01/12) thêm các chương trình bắt đầu sau 15/11: `NDC-2026-11-NTMKEARLYHOURS` / `…EARLY2` / `…EARLY3`
+(NOIRE Early Hours — Phở Bò · Brioche French Toast · Noire Corner, NTMK từ 19–22/11) · `NDC-2026-11-CASHVOUCHER` (Cash voucher 500K CMO, 24/11) ·
+`ALL-2026-11-10OFFGIFT` (10% Bath & Body Works, NTMK + SSV từ 23/11) — danh mục hiện có 15 chương trình mã `2026-11`, `unmapped` = 0.
+HĐ `NMT23214` đã được nguồn sửa về 2 khách (commit nạp T11 đủ tháng) → số khách brand T11 hết bị hỏng.
+
 ## ⓪b Kế hoạch M7.1 làm chuẩn so sánh · lọc theo quý *(23/09/2026)*
 
 | Câu hỏi | Trả lời trong hệ thống |

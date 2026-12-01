@@ -7,7 +7,7 @@
 | **View** | `src/views/MenuView.tsx` |
 | **ETL** | `build_hub.py` mục F *(product)* · F2 *(category/group)* · G *(COGS coverage)* |
 | **Giai đoạn** | P5 |
-| **Trạng thái** | ⚠️ **Khung xong — số chỉ phủ 46,3% doanh thu** |
+| **Trạng thái** | ⚠️ **Khung xong — giá vốn phủ 76,5% doanh thu món T1–T11/2026** *(BOM T10/2026, nạp 01/12/2026)* |
 
 ---
 
@@ -25,6 +25,45 @@ S05 BOM  → dim_product ┴→ join theo Mã hàng → cogs_unit · has_cogs ·
 > **Bố cục export mới (từ T10/2026):** báo cáo bán hàng không còn cột `Cửa hàng`, `Giờ` và `Thời gian` là số mili-giây.
 > Chạy `python tools/pos_item_normalize.py <YYYY-MM>` **trước** `update.py`: công cụ đưa file về mẫu chuẩn (cửa hàng, giờ vào lấy từ
 > bảng kê theo mã hoá đơn), dừng nếu Tổng tiền lệch bảng kê, và giữ bản gốc ở `L0_input/_GOC_iPOS/`.
+
+## 1b. Bảng giá vốn chuẩn — bản T10/2026 (nạp 01/12/2026)
+
+**File hệ thống đọc:** `L0_input/02_SAN_PHAM/01_BOM_COGS/NOIRE_COGS_CHUAN_ALL_BRANDS_2026_T10.xlsx`
+(bản 04/08/2026 chuyển vào `_cu/` cạnh đó). **Nguồn gốc:** 4 file BOM của Bếp trong `BOM Update T10.2026/`.
+
+| Sheet | Nội dung |
+|---|---|
+| `01_COGS_ALL` | 1.098 dòng = 451 dòng chuẩn 04/08 (giữ nguyên giá vốn) + **647 dòng gán mới theo mã POS** |
+| `05_MAPPING_T10` | Dấu vết từng dòng mới: mã/tên POS ↔ tên món trong BOM · file › sheet › dòng · độ giống tên · cách gán |
+| `08_CHUA_KHOP` | 621 SKU còn thiếu giá vốn, xếp theo doanh thu — **danh sách việc cho Bếp + Cost control** |
+| `06_QA_CHECKS` | Số dòng, cảnh báo % giá vốn, 44 dòng bánh đã cập nhật giá bán |
+
+**Vì sao phải khớp theo tên.** Từ **T9/2026 POS đổi sang mã mới** (`CB-…` Bistro, `DC-…` Dining), nên độ phủ
+T9–T11 rơi còn 5,0% · 0,8% · 0,6% dù bảng BOM không đổi. File BOM của bếp không ghi mã POS mới (Bistro 9.10,
+Dining không có cột mã; JFB dùng mã riêng `G…` không khớp POS). Giá vốn được gán cho mã POS bằng **khớp tên món
+trong cùng brand**: tự nhận khi độ giống ≥ 0,85, đã rà tay toàn bộ dải 0,6–0,97 (nhận thêm 27 cặp đúng, loại
+25 cặp sai như `La Vie 400ml ≠ Lavie 450ml thủy tinh`, `Poke chay ≠ Poke cá hồi`, rượu ly ≠ chai).
+Một món có nhiều nguồn → lấy nguồn mới nhất: **Bistro 9.10 / Dining Menu › JFB 26.02 › Dining Berkley ›
+BOM 20.7 › bảng chuẩn cũ**. Đồ uống dùng chung công thức giữa các brand (giá vốn giống nhau ở mọi sheet GV-GB).
+
+**% GIÁ VỐN** của dòng mới = giá vốn ÷ giá bán thực tế trên POS (doanh thu ÷ số lượng) — cùng cơ sở với CM% của ma trận.
+Nhóm bánh của bảng cũ đang tính trên giá 39k cũ → cập nhật theo giá trong sheet `BÁNH` (÷1,155 ra giá chưa VAT+SVC):
+`Bicolor Chocolate Ribbon` 100,7% → 39,7%, hết món “bán lỗ”.
+
+**Độ phủ sau khi nạp** *(doanh thu món có giá vốn ÷ doanh thu món)*:
+
+| T1 | T2 | T3 | T4 | T5 | T6 | T7 | T8 | T9 | T10 | T11 | **T1–T11** |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 73,5% | 68,0% | 71,4% | 76,7% | 72,3% | 74,6% | 74,5% | 77,8% | 86,9% | 83,2% | 78,9% | **76,5%** *(trước: 31,9%)* |
+
+Theo cửa hàng: NDC_BKL 91,1% · NCB_9ST 89,9% · NCB_NDC 85,6% · NCB_SKC 83,6% · NCB_MET 81,1% · NDC_NTMK 78,2% ·
+NJFB_CRE 77,0% · IFC_SIG 71,1% · NCB_GW 66,6% · NJFB_SSV 66,3% · NCB_ET 63,2%.
+
+**Phần còn thiếu (23,5% DT):** đồ uống/món lẻ chưa có BOM 7,6% *(Trà Xoài Macchiato, Trà sữa trân châu, Passionfruit
+Cooler, Signature Chocolate, La Vie 400ml…)* · phí/open food 6,1% *(không cần giá vốn — nên loại khỏi mẫu số)* ·
+NJFB món lẻ 4,9% *(Unagi roll salsa, rượu sake…)* · combo/set/bento 2,5% · merchandise 2,4%.
+
+> **Quy trình lần sau:** bếp ghi **mã POS** cạnh từng món trong BOM → không cần khớp tên nữa.
 
 ## 2. Màn hình hiển thị gì
 
@@ -72,6 +111,14 @@ trong đó 943 món bán chậm. Kéo theo chi phí kho, hao hụt, huấn luy�
 
 ## 5. ⛔ Đang chặn bởi gì — điểm chặn lớn nhất hệ thống
 
+> **Cập nhật 01/12/2026:** độ phủ đã lên **76,5%** (xem §1b) — chốt QA #8 vẫn đỏ (ngưỡng 90%).
+> Phần dưới là hiện trạng T1–T8/2026 trước khi nạp BOM T10, giữ lại để so.
+>
+> **Lỗi hệ thống đã ghi nhận (chưa sửa — code dùng chung):** khối *Cảnh báo món giá vốn bất thường* và câu
+> “Bảng BOM có … dòng / … mã” đọc sheet `dim_cogs` + `_stats.bom_stat` của `data_input/01_master.xlsx`, nhưng
+> `tools/export_derived.py` không xuất hai khối này → vẫn hiện số bảng cũ (451 dòng · 323 mã · cờ bánh 100,7%)
+> dù `build_hub.py` đã tính đúng (1.098 dòng · 970 mã) trong `data.json`.
+
 **Độ phủ COGS 46,3% doanh thu món.** 1.200/1.439 SKU chưa có giá vốn *(chốt QA #8)*.
 
 | Nhóm thiếu | Ví dụ | Doanh thu/tháng ước |
@@ -96,7 +143,9 @@ Cả nhóm Bakery đều ở mức giá vốn rất cao — cần Bếp và Cost
 
 ## 6. Checklist nâng cấp
 
-- [ ] **Bổ sung COGS, ưu tiên nhóm Nhật NJFB** — việc số 1, mở khoá toàn bộ module
+- [x] ~~Bổ sung COGS, ưu tiên nhóm Nhật NJFB~~ ✅ BOM T10/2026: 31,9% → 76,5% (NJFB_CRE 3,5% → 77,0%)
+- [ ] **Bổ sung nốt 621 SKU trong `08_CHUA_KHOP`** + bếp ghi mã POS vào BOM — đích ≥ 90% để mở Prime Cost
+- [ ] Xuất `dim_cogs` + `bom_stat` trong `tools/export_derived.py` (việc riêng, code dùng chung) để khối cờ đỏ BOM cập nhật theo file mới
 - [x] ~~Dùng khoá `group`~~ ✅ Top 18 nhóm món
 - [ ] **Price Realization** = `Thành tiền ÷ (Giá × Số lượng)` — **40,4% số dòng có `Giá` ≠ `Giá bán`**, tức gần một nửa lượng bán không thu đúng giá niêm yết
 - [ ] **Phân tích rổ hàng (basket)**: số món/bill · tỷ lệ gắn kèm đồ ăn ↔ đồ uống · cặp món hay đi cùng
