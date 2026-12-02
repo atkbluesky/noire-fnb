@@ -1091,8 +1091,8 @@ Khối nào không trả lời được câu gì thì không có mặt. *(Cập 
 | Giải ngân theo quý (Q3 / Q4…) | Tiền có nằm im so với kế hoạch đã tới hạn? | bảng, trạng thái màu |
 | Chi Meta + kết quả theo ngày/tuần | Tiền đổ ngày nào, ngày đó có ra hội thoại? | **hai** biểu đồ xếp dọc |
 | Phễu Meta | Rơi ở bước nào: không bấm, hay bấm mà không nhắn? | các bước + tỉ lệ chuyển |
-| **Chi phí theo hình thức chạy · từng mảng** *(02/12/2026, ô trái — thay "Chi tiệc theo page")* | Tiền của mỗi mảng đi vào Tin nhắn / Tương tác / Like page…, mỗi hình thức mua một kết quả giá bao nhiêu? | bảng nhóm theo mảng: chi · % chi mảng · kết quả · CP / kết quả · mũi tên |
-| Chi phí / tin nhắn theo mảng *(02/12/2026 chuyển sang ô phải)* | Mảng nào mua hội thoại rẻ/đắt? *(không ghi câu hỏi trên màn — bỏ 01/12/2026)* | cột ngang + bảng, chú thích cột |
+| **Chi phí theo hình thức chạy · từng mảng** *(02/12/2026, ô trái — thay "Chi tiệc theo page")* | Tiền của mỗi mảng đi vào Tin nhắn / Tương tác / Like page…, mỗi hình thức mua một kết quả giá bao nhiêu? *(bỏ mô tả & ghi chú dưới bảng trên màn — 02/12/2026)* | bảng nhóm theo mảng: chi · % chi mảng · kết quả · CP / kết quả · mũi tên |
+| Chi phí / tin nhắn theo mảng *(02/12/2026 chuyển sang ô phải)* | Mảng nào mua hội thoại rẻ/đắt? *(không ghi câu hỏi trên màn — bỏ 01/12/2026; bỏ ghi chú dưới bảng — 02/12/2026)* | cột ngang + bảng |
 | Bảng chiến dịch | Chiến dịch nào ăn tiền không ra hội thoại, tệp nào đã nóng? | bảng sắp xếp được |
 | Chi phí / chuyển đổi theo kênh hiển thị (Google) | Kênh nào rẻ nhất để kéo khách tới quán? | cột ngang |
 | Cụm từ tìm kiếm | Khách tìm theo tên quán hay theo nhu cầu? | ô số + bảng |
