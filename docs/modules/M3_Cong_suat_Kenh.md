@@ -44,7 +44,16 @@ trong mọi bảng → TỔNG mỗi bảng = Net M1. Không vá hằng số tron
 1. **KPI** — Net · TC · AOV (= Net ÷ TC) · TA (= Net ÷ Guest) · Net/bàn/ngày; Δ so kỳ trước cùng độ dài
    (bình quân/ngày + ⚠ nếu có tháng chưa trọn; không có kỳ trước → `—` kèm lý do).
 2. **So sánh cửa hàng** (khi phạm vi > 1 CH — đặt ngay sau các thẻ KPI, trước Khung giờ) — nhóm theo brand, CH ngoài 7 CH chính vào nhóm **Khác**, dòng cộng nhóm + TỔNG (gồm Net · % Net · TC · AOV · TA · Net/bàn/ngày · % tiền mặt; đã bỏ cột Δ Net/ngày và dòng mô tả).
-3. **Khung giờ** (nút gạt cục bộ Tất cả / Khách lẻ / Khách tiệc) — bảng khung giờ chuẩn hoá · cột đôi % giờ mở cửa vs % Net · heatmap Thứ × Giờ vào (thang 5 bậc màu đậm rõ từ thấp → đỉnh cao điểm, tự thích ứng tương phản sáng/tối) · khu vực bàn (kênh Tại chỗ) · thời gian ngồi (biểu đồ cột TB + trung vị với đường nét đứt TB chuỗi nổi bật kèm nhãn pill phía trên không đè cột, kèm bảng Net/bàn/ngày; đã bỏ dòng mô tả chi tiết).
+3. **Khung giờ** (nút gạt cục bộ Tất cả / Khách lẻ / Khách tiệc) — bảng khung giờ chuẩn hoá · cột đôi **Net/ngày theo khung: kỳ này vs kỳ trước** · heatmap Thứ × Giờ vào (thang 5 bậc màu đậm rõ từ thấp → đỉnh cao điểm, tự thích ứng tương phản sáng/tối) · khu vực bàn (kênh Tại chỗ) · thời gian ngồi (biểu đồ cột TB + trung vị với đường nét đứt TB chuỗi nổi bật kèm nhãn pill phía trên không đè cột, kèm bảng Net/bàn/ngày; đã bỏ dòng mô tả chi tiết).
+   **So sánh kỳ trước ở khung giờ** — thêm 02/12/2026 (câu hỏi "Net CH giảm thì giảm ở khung nào?" — cột % Net là tỷ trọng
+   trong kỳ nên không trả lời được, còn dễ đọc sai: khung giảm ít hơn trung bình vẫn thấy tỷ trọng *tăng*):
+   - Bảng khung giờ thêm cột **Net/ngày (tr đ)**; ba ô Net/ngày · TC · AOV có dòng Δ **bình quân/ngày** (hai kỳ khác số ngày —
+     Net hoặc TC ÷ số ngày có dữ liệu `dataDays` của từng kỳ; AOV so thẳng) bằng `DeltaText` + nhãn kỳ (`vs T10/26`). Dòng đối soát không có Δ.
+   - Biểu đồ cột đôi đổi thành **Net/ngày theo khung · T11/26 vs T10/26** (xám = kỳ trước, vàng = kỳ đang xem; tooltip có Δ ▲/▼ màu).
+   - Kỳ so sánh theo QT2.3: có kỳ liền trước cùng độ dài (`prevMonths`) → so cả kỳ; không có → so **tháng cuối kỳ với tháng liền trước**
+     (nhãn `T11/26 vs T10/26`, các cột khác vẫn là cả kỳ); không có cả hai (vd. lọc T1/26 — tháng đầu dữ liệu) → `—` kèm lý do
+     và biểu đồ quay về `% thời gian mở cửa vs % Net` cũ.
+   - Chịu nút gạt Tất cả / Lẻ / Tiệc như phần còn lại của Khung giờ. Không chỉ số nào áp ngoại lệ "càng thấp càng tốt".
    Ngay dưới hai khung Khu vực bàn / Thời gian ngồi là hàng **Boxplot (phân bố)** — thêm 28/11/2026, chịu nút gạt Tất cả / Lẻ / Tiệc:
    - **Phân bố Net/ngày theo thứ** (dưới Khu vực bàn): mỗi điểm = Σ Net các CH đang chọn trong một ngày, nguồn M1 doanh thu ngày
      (`src/data/daily.json` → `rows` / `party`; lẻ = rows − party). Khách tiệc chỉ lấy ngày có HĐ tiệc, số ngày không có tiệc ghi ở mô tả.

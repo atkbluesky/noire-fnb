@@ -854,9 +854,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Card title="Chi phí theo hình thức chạy · từng mảng"
-          description="Tiền của mỗi mảng đi vào Tin nhắn, Tương tác hay Like page — và mỗi hình thức mua một kết quả giá bao nhiêu?"
-          chip="HÌNH THỨC">
+        <Card title="Chi phí theo hình thức chạy · từng mảng" chip="HÌNH THỨC">
           {formatRows == null ? (
             <Empty text="API chưa trả số theo hình thức chạy — cần bản API mới (segmentCampaigns)." />
           ) : formatRows.length === 0 ? (
@@ -864,13 +862,6 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
           ) : (
             <FormatTable rows={formatRows} dark={dark} cmpLabel={cmpLabel} />
           )}
-          <p className="mt-2 text-[11px] text-brand-faint">
-            <b>Hình thức</b> đọc từ tên chiến dịch (Messages · Engagement · Like Fanpage / LikePage · Awareness · Traffic…), thiếu thì theo mục tiêu đã gán.
-            {' '}<b>Kết quả</b> theo đúng loại hình thức mua: Tin nhắn = cuộc trò chuyện mới · Tương tác = <code>post_engagement</code> ·
-            Like page = lượt thích trang (<code>like</code>) · Nhận diện = CPM trên 1.000 hiển thị · Lead = action <code>lead</code>.
-            {' '}Chi phí / kết quả chỉ so được <i>trong cùng hình thức</i> — 1 tương tác và 1 tin nhắn không cùng giá trị.
-            {' '}Mũi tên: chi phí / kết quả, tăng = đỏ.
-          </p>
         </Card>
         <Card title="Chi phí / tin nhắn theo mảng" description="CPTB chỉ tính chiến dịch mục tiêu Tin nhắn." chip="HIỆU QUẢ">
           {segTable.some(r => r.cpt != null) ? <EChartWrapper option={optSegCpt} height={Math.max(120, segTable.length * 42)} /> : <Empty text="Không có tin nhắn trong kỳ" />}
@@ -899,11 +890,6 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-[11px] text-brand-faint">
-            <b>Tin nhắn</b> = cuộc trò chuyện mới từ <i>mọi</i> chiến dịch. <b>CPTB</b> = chi chiến dịch mục tiêu Tin nhắn ÷ tin nhắn của chính chúng
-            — mảng không chạy chiến dịch Tin nhắn thì không có CPTB. <b>Lead</b> = action <code>lead</code> Meta trả về (lead ghi nhận trên Meta,
-            phát sinh chủ yếu trong chiến dịch Tin nhắn) — không chỉ là form đặt tiệc. <b>CP/lead</b> = chi chiến dịch có lead ÷ lead.
-          </p>
         </Card>
       </div>
 

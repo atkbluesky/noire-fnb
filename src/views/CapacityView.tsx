@@ -206,6 +206,26 @@ export const CapacityView: React.FC = () => {
 
   /* ── Khung giờ & công suất bàn (chịu nút gạt phân khúc) ── */
   const dpSeg = daypartRows(B, qSeg);
+  /* So sánh khung giờ với kỳ trước (QT2.3) — theo BÌNH QUÂN/NGÀY vì hai kỳ khác số ngày.
+     Có kỳ liền trước cùng độ dài → so cả kỳ; không có → so tháng cuối kỳ với tháng liền trước; không có cả hai → "—". */
+  const lastM = selectedMonths[selectedMonths.length - 1];
+  const lastIdx = lastM ? allMonths.indexOf(lastM) : -1;
+  const dpCmp = prev.length
+    ? { cur: dpSeg, prev: daypartRows(B, { ...qSeg, months: prev }), label: `vs ${prevLabel}`, curName: periodLabel, prevName: prevLabel as string }
+    : lastIdx > 0
+      ? { cur: daypartRows(B, { ...qSeg, months: [lastM] }), prev: daypartRows(B, { ...qSeg, months: [allMonths[lastIdx - 1]] }),
+          label: `${fmtMonth(lastM)} vs ${fmtMonth(allMonths[lastIdx - 1])}`, curName: fmtMonth(lastM), prevName: fmtMonth(allMonths[lastIdx - 1]) }
+      : null;
+  const dpNoCmpReason = 'không có tháng liền trước trong dữ liệu';
+  const perDay = (r: { net: number; tc: number } | undefined, days: number) =>
+    r && days ? { net: r.net / days, tc: r.tc / days, aov: r.tc ? r.net / r.tc : null } : null;
+  const dpDelta = (key: string) => {
+    if (!dpCmp) return null;
+    const c = perDay(dpCmp.cur.rows.find(r => r.key === key), dpCmp.cur.days);
+    const p = perDay(dpCmp.prev.rows.find(r => r.key === key), dpCmp.prev.days);
+    const d = (a: number | null | undefined, b: number | null | undefined) => (a != null && b ? (a - b) / Math.abs(b) : null);
+    return { cur: c, prev: p, net: d(c?.net, p?.net), tc: d(c?.tc, p?.tc), aov: d(c?.aov, p?.aov) };
+  };
   const heat = heatGrid(B, qSeg);
   const dwell = dwellStats(B, qSeg);
   const nptSeg = netPerTableDay(B, qSeg);
@@ -241,13 +261,26 @@ export const CapacityView: React.FC = () => {
     { key: 'realized', header: 'Net thực thu (tr đ)', align: 'right', render: r => fmtTr(r.realized) },
     { key: 'pct', header: '% phí', align: 'right', render: r => fmtPct(r.pct) },
   ];
+  /** Ô bảng khung giờ: giá trị kỳ đang xem + dòng Δ bình quân/ngày so kỳ trước (DeltaText, QT2.4). */
+  const withDelta = (value: React.ReactNode, r: (typeof dpSeg.rows)[0], k: 'net' | 'tc' | 'aov') => {
+    if (r.kind === 'adj') return value;
+    const d = dpDelta(r.key);
+    return (
+      <div className="flex flex-col items-end leading-tight">
+        <span>{value}</span>
+        <DeltaText change={d ? d[k] : null} label={dpCmp ? dpCmp.label : dpNoCmpReason}
+          text={d && d[k] != null ? fmtDelta(d[k]) : undefined} className="font-sans text-[10px]" iconClassName="h-2.5 w-2.5" />
+      </div>
+    );
+  };
   const dpCols: Col<(typeof dpSeg.rows)[0]>[] = [
     { key: 'label', header: 'Khung giờ', render: r => <span>{r.label}{r.range && <span className="ml-1.5 font-mono text-[10px] text-brand-faint">{r.range}</span>}</span> },
     { key: 'hours', header: 'Số giờ', align: 'right', render: r => (r.hours ? fmtNum(r.hours) : DASH) },
     { key: 'net', header: netH, align: 'right', render: r => fmtTr(r.net) },
+    { key: 'netDay', header: 'Net/ngày (tr đ)', align: 'right', render: r => withDelta(fmtTr(dpSeg.days ? r.net / dpSeg.days : null, 2), r, 'net') },
     { key: 'share', header: '% Net', align: 'right', render: r => fmtPct(r.share) },
-    { key: 'tc', header: 'TC (HĐ)', align: 'right', render: r => fmtNum(r.tc) },
-    { key: 'aov', header: 'AOV (nghìn đ)', align: 'right', render: r => fmtK(r.aov) },
+    { key: 'tc', header: 'TC (HĐ)', align: 'right', render: r => withDelta(fmtNum(r.tc), r, 'tc') },
+    { key: 'aov', header: 'AOV (nghìn đ)', align: 'right', render: r => withDelta(fmtK(r.aov), r, 'aov') },
     { key: 'perHour', header: 'Net/giờ (tr đ)', align: 'right', render: r => fmtTr(r.perHour, 2) },
     { key: 'pctOpen', header: '% thời gian mở cửa', align: 'right', render: r => fmtPct(r.pctOpen) },
   ];
@@ -287,6 +320,34 @@ export const CapacityView: React.FC = () => {
     series: cbm.lines.filter(l => l.key !== 'ADJ').map((l, i) => ({ name: l.label, type: 'bar', stack: 'net', data: l.by, itemStyle: { color: PAL[i % PAL.length] }, barMaxWidth: 34 })),
   };
   const dpDetail = dpSeg.rows.filter(r => r.kind === 'detail' && r.hours);
+  /* Net/ngày từng khung: kỳ đang xem vs kỳ trước — trả lời "khung nào tăng / giảm" (tỷ trọng % Net không trả lời được). */
+  const cmpDays = (side: 'cur' | 'prev', key: string) => {
+    if (!dpCmp) return null;
+    const res = dpCmp[side], r = res.rows.find(x => x.key === key);
+    return r && res.days ? r.net / res.days : null;
+  };
+  const cmpOpt: EChartsOption | null = dpCmp ? {
+    tooltip: {
+      trigger: 'axis', axisPointer: { type: 'shadow' },
+      formatter: (p: any) => {
+        const key = dpDetail[p[0].dataIndex]?.key ?? '';
+        const c = cmpDays('cur', key), v = cmpDays('prev', key);
+        const d = c != null && v ? (c - v) / Math.abs(v) : null;
+        const dTxt = d == null ? `<span style="color:#9E9B93">—</span>`
+          : Math.abs(d) < 0.0001 ? `<span style="color:#9E9B93">– 0,0%</span>`
+          : `<span style="color:${d > 0 ? '#16A34A' : '#DC2626'};font-weight:700">${d > 0 ? '▲' : '▼'} ${fmtDelta(d)}</span>`;
+        return `<b>${p[0].axisValue}</b><br/>${dpCmp.curName}: ${fmtTr(c, 2)} tr đ/ngày<br/>${dpCmp.prevName}: ${fmtTr(v, 2)} tr đ/ngày<br/>${dTxt} <span style="color:#9E9B93">${dpCmp.label}</span>`;
+      },
+    },
+    legend: { top: 0, textStyle: { fontSize: 10, color: '#9E9B93' } },
+    grid: { top: 30, right: 12, bottom: 24, left: 48 },
+    xAxis: { type: 'category', data: dpDetail.map(r => r.label), axisLine: axisLineShown, axisLabel: { fontSize: 10 } },
+    yAxis: { type: 'value', name: 'tr đ/ngày', nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10, formatter: (v: number) => fmtTr(v, 0) }, splitLine: gridSplitLine },
+    series: [
+      { name: `Net/ngày ${dpCmp.prevName}`, type: 'bar', data: dpDetail.map(r => cmpDays('prev', r.key)), itemStyle: { color: '#6E6C65' }, barMaxWidth: 26 },
+      { name: `Net/ngày ${dpCmp.curName}`, type: 'bar', data: dpDetail.map(r => cmpDays('cur', r.key)), itemStyle: { color: '#C5A059' }, barMaxWidth: 26 },
+    ],
+  } : null;
   const dualOpt: EChartsOption = {
     tooltip: { trigger: 'axis', valueFormatter: (v: any) => fmtPct(Number(v)) },
     legend: { top: 0, textStyle: { fontSize: 10, color: '#9E9B93' } },
@@ -496,11 +557,12 @@ export const CapacityView: React.FC = () => {
         <SegToggle seg={seg} set={setSeg} min={B.cfg.guest_party_min} />
       </div>
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Card title="Khung giờ chuẩn hoá" description={`${segLabel} · ${fmtNum(dpSeg.days)} ngày có dữ liệu · Net/giờ = Net ÷ (số giờ × số ngày) · % thời gian mở cửa = số giờ ÷ 18 giờ (06:00–24:00)`} chip="KHUNG GIỜ" className="xl:col-span-2 m3-sec">
+        <Card title="Khung giờ chuẩn hoá" description={`${segLabel} · ${fmtNum(dpSeg.days)} ngày có dữ liệu · Net/giờ = Net ÷ (số giờ × số ngày) · % thời gian mở cửa = số giờ ÷ 18 giờ (06:00–24:00) · Δ = bình quân/ngày ${dpCmp ? dpCmp.label : `— ${dpNoCmpReason}`}`} chip="KHUNG GIỜ" className="xl:col-span-2 m3-sec">
           <Tbl cols={dpCols} rows={dpSeg.rows} />
         </Card>
-        <Card title="% thời gian mở cửa vs % Net" description={segLabel} chip="SO SÁNH" className="m3-sec">
-          <EChartWrapper option={dualOpt} height={240} />
+        <Card title={cmpOpt ? `Net/ngày theo khung · ${dpCmp!.label.replace(/^vs /, `${dpCmp!.curName} vs `)}` : '% thời gian mở cửa vs % Net'}
+          description={cmpOpt ? `${segLabel} · Net ÷ số ngày có dữ liệu của từng kỳ` : `${segLabel} · không so được kỳ trước: ${dpNoCmpReason}`} chip="SO SÁNH" className="m3-sec">
+          <EChartWrapper option={cmpOpt ?? dualOpt} height={240} />
           <div className="mt-2 text-[10px] text-brand-faint">Net/bàn/ngày ({segLabel.toLowerCase()}): <b className="text-brand-text">{fmtTr(nptSeg.value, 2)} tr đ</b></div>
         </Card>
       </div>
