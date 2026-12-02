@@ -9,9 +9,23 @@
 | **Nguồn** | `monthly/YYYY-MM.xlsx` — `social_month` *(bắt buộc)* · `social_post` · `social_target`<br>`02_snapshot.xlsx` — `social_format` |
 | **ETL** | `tools/build_month.py` — `read_facebook_pages()` |
 | **Giai đoạn** | P7.5 |
-| **Trạng thái** | ✅ **4 kênh Fanpage + TikTok · T7 → T10/2026** · ✅ **T11/2026: đủ 4 fanpage, chưa có TikTok** (cập nhật 01/12/2026) |
+| **Trạng thái** | ✅ **4 kênh Fanpage + TikTok · T7 → T11/2026** (TikTok T11 nạp 02/12/2026) |
 
-> **T11/2026 (01/12/2026): đủ 4 fanpage NCB · NDC · NJFB · NEC — TikTok T11 CHƯA có.**
+> **TikTok T11/2026 (02/12/2026): đã nạp — đủ 5 kênh T11.**
+> - Nguồn: `Phan_tich_TikTok Thang11.2026.xlsx` (sheet `Tong_quan_So_lieu`, ảnh TikTok Studio). File này **không khớp mẫu `TikTok*.xlsx`
+>   và không có sheet `Tong_hop_thang`** nên hệ thống bỏ qua; đã tạo file luỹ kế `TikTok_Tong_hop_T11.2026.xlsx` (chép T7–T10 từ file T10
+>   + dòng T11, kèm sheet `Ghi_chu_T11` và 2 sheet số gốc T11). File gốc giữ nguyên.
+> - Số T11: lượt xem 33,7K · hồ sơ 1,8K · thích 410 · bình luận 5 · chia sẻ 252 · follower ròng +2 · **tổng follower 611** · ER 2,0%.
+>   So T10 (50,3K): lượt xem −33%.
+> - **Kỳ TikTok T11 là 3/11–30/11 = 28 ngày** (thiếu 1–2/11), còn T10 là 30/9–30/10 = 31 ngày → so T11 vs T10 nghiêng về giảm.
+>   Theo chính TikTok (so 28 ngày liền trước): lượt xem −30,3% · hồ sơ −20,8% · thích −40,6% · chia sẻ −33,3%.
+> - Tổng follower 611 ("từ trước tới nay", chụp cuối kỳ) dùng làm tồn cuối T11 → thẻ "Tổng follower tích luỹ" lấy 611 thay cho 593 (T9).
+>   Ảnh T10 chụp ~3/11 cũng ghi 611, ròng 3/11–30/11 = +2 → khớp trong sai số làm tròn. Chốt QA #13 xanh (611 − 593 = 18, dưới ngưỡng 20).
+> - `Số bài đăng` T11 để trống (ảnh không có). Người xem 15,2K · mới 9,7K chỉ ghi chú, không nạp.
+> - Dựng lại: `python tools/build_month.py 2026-11 --parts=social` → `monthly/2026-11.xlsx` social_month 5 dòng (4 fanpage giữ nguyên số).
+> - **Tháng sau:** thêm dòng vào sheet `Tong_hop_thang` của file luỹ kế mới nhất, hoặc đặt tên file bắt đầu bằng `TikTok` và có sheet đó.
+
+> **T11/2026 (01/12/2026): đủ 4 fanpage NCB · NDC · NJFB · NEC — TikTok T11 nạp sau (xem trên).**
 > - File: `Facebook_Tong_hop_11_2026.xlsx` (sheet `Tong_hop_thang` 4 dòng NCB · NDC · NJFB · NEC + sheet `Ghi_chu`) và thư mục
 >   `Tháng 11.2026/<BRAND>-T11/` (6 CSV theo ngày, cùng định dạng UTF-16 `sep=,` + file "Hiệu quả nhắn tin").
 > - Số NDC T11: lượt xem 493.667 · **người xem cả tháng 242.897** (cộng ngày 365.565) · tương tác với nội dung 5.324 · click 2.537 ·
@@ -132,7 +146,7 @@ thành **một khung riêng cho mỗi nền tảng**, cố ý không dùng chung
 cộng các tháng trong kỳ · `net_follow` chỉ cộng khi có tháng được đo (không thì `—`) · **follower là số tồn của tháng gần nhất có khai
 trong kỳ** (không cộng) · ER = tương tác của tháng có mẫu số ÷ tổng tiếp cận. Đối chiếu: kỳ T7–T11 ra đúng `social.page` cũ;
 kỳ T11 ra NDC 242.897 · ER 2,2% / NCB 176.496 · 3,2% / NJFB 75.551 · 2,8% / NEC 58.251 · 0,5%.
-- Kỳ T11 chỉ 4 dòng vì **TikTok T11 chưa nạp** (chip "4 KÊNH" là đúng, không phải lỗi).
+- Kỳ T11 đủ 5 dòng từ 02/12/2026 (TikTok T11 đã nạp). Trước đó chỉ 4 dòng — chip "4 KÊNH" khi ấy là đúng.
 - Cột Follower của 4 fanpage vẫn `—`: loader chưa đọc cột follower tồn (xem ghi chú T11) — việc riêng ở tầng nạp số.
 
 **Trạng thái rỗng.** Khi chưa có `social_month`, màn hình hiện hợp đồng dữ liệu
