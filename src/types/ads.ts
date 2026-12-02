@@ -193,6 +193,28 @@ export interface AdsDashboardExtras {
   syncedThrough: string | null;
   /** Mẫu số đúng cho CPTB / CPL — xem `efficiency()` ở api/ads/_dashboard.ts. */
   efficiency: AdsEfficiencyBlock[];
+  /** Chi + kết quả theo mảng × chiến dịch, kỳ đang xem và kỳ trước (thêm 02/12/2026) — M5 gom theo
+   *  HÌNH THỨC CHẠY (Tin nhắn · Tương tác · Like page…). Adset Quà Tết đã chuyển sang QUA_TET. */
+  segmentCampaigns?: AdsSegmentCampaignRow[];
+  /** Ngày cuối có số cấp adset (null = chưa từng đồng bộ) — Quà Tết chỉ tách được khi có số này. */
+  adsetSyncedThrough?: string | null;
+}
+
+export interface AdsSegmentCampaignRow {
+  period: 'cur' | 'prev';
+  segment: AdsSegment;
+  campaignId: string;
+  campaignName: string;
+  objective: string;
+  spend: number;
+  impressions: number;
+  linkClicks: number;
+  messages: number;
+  leads: number;
+  /** Meta action `post_engagement` — kết quả của chiến dịch Tương tác. */
+  postEngagements: number;
+  /** Meta action `like` (lượt thích trang) — kết quả của chiến dịch Like page. */
+  pageLikes: number;
 }
 
 export interface AdsEfficiency {

@@ -1055,7 +1055,7 @@ Ghi ra để không ai tưởng là bỏ sót.
   (`fetchAdsetInsights` + `replaceAdsetDaily` — xoá rồi ghi lại cửa sổ, vì Meta không trả dòng adset không phân phối). Lỗi adset chỉ là cảnh báo.
 - **Grain khác** `ads_campaign_daily` — không bao giờ cộng chung. API M5 (`_dashboard.ts`, `SEGMENT_SRC`) cộng mart `ads_daily_segment` với
   **bút toán chuyển**: dòng ÂM ở mảng gốc của chiến dịch, dòng DƯƠNG ở funnel ảo `gift` → mảng `QUA_TET`. Tổng chi không đổi.
-  Áp cho thẻ, theo ngày, theo tháng, CPTB/CPL (cùng chiến dịch, cùng mục tiêu) và biểu đồ "Chi tiệc theo page" (`tiecByPageNet`).
+  Áp cho thẻ, theo ngày, theo tháng, CPTB/CPL (cùng chiến dịch, cùng mục tiêu) và khung "Chi phí theo hình thức chạy" (02/12/2026; trước đó là biểu đồ "Chi tiệc theo page" đọc `tiecByPageNet`).
 - Chiến dịch có ≥ 99,9% chi trong kỳ là adset Quà Tết → bảng chiến dịch xếp mảng Quà Tết; chiến dịch chỉ chứa một phần → ghi chú "gồm … adset Quà Tết".
 - **Mart `ads_daily_segment` và trường `tiecByPage` giữ nguyên** → **M4 (Booking Tiệc Q4) và M10 không đổi số**, vẫn tính Quà Tết trong tiệc.
   Muốn M4/M10 cũng tách thì làm thành việc riêng của hai cổng đó.
@@ -1064,7 +1064,7 @@ Ghi ra để không ai tưởng là bỏ sót.
 
 **Page NEC mở từ T7/2026** (đo được: chi đầu tiên trên page NEC ngày **15/07/2026**). Trước đó chiến dịch tiệc
 chạy **nhờ page brand**, nhận diện bằng tên (*tiệc · YEP · party · sự kiện…* — luật `guessFunnel`, §2b-bis).
-Hệ quả: *mảng* là Tiệc, nhưng *page* là brand. Hai chiều này tách riêng — biểu đồ "Chi tiệc theo page" dùng page.
+Hệ quả: *mảng* là Tiệc, nhưng *page* là brand. Hai chiều này tách riêng. *(Biểu đồ "Chi tiệc theo page" đã gỡ khỏi M5 ngày 02/12/2026 — page NEC chạy ổn định từ T7, câu hỏi "đã chuyển sang page NEC chưa" không còn cần theo dõi; API vẫn trả `tiecByPage` / `tiecByPageNet` cho M4.)*
 
 **Sửa gán 28/09/2026:** `NOIRE DC- Lead Tiệc - Tệp Event` (T3/2026) — hôm trước gán page = NEC, nhưng T3 chưa có
 page NEC → sửa page = **NDC**, giữ `funnel = booking`, `mapping_locked = true`. Tổng mảng Tiệc không đổi.
@@ -1091,8 +1091,8 @@ Khối nào không trả lời được câu gì thì không có mặt. *(Cập 
 | Giải ngân theo quý (Q3 / Q4…) | Tiền có nằm im so với kế hoạch đã tới hạn? | bảng, trạng thái màu |
 | Chi Meta + kết quả theo ngày/tuần | Tiền đổ ngày nào, ngày đó có ra hội thoại? | **hai** biểu đồ xếp dọc |
 | Phễu Meta | Rơi ở bước nào: không bấm, hay bấm mà không nhắn? | các bước + tỉ lệ chuyển |
-| Chi phí / tin nhắn theo mảng | Mảng nào mua hội thoại rẻ/đắt? *(không ghi câu hỏi trên màn — bỏ 01/12/2026)* | cột ngang + bảng, chú thích cột |
-| Chi tiệc theo page | Tiệc đã chuyển hẳn sang page NEC chưa? | cột chồng theo page |
+| **Chi phí theo hình thức chạy · từng mảng** *(02/12/2026, ô trái — thay "Chi tiệc theo page")* | Tiền của mỗi mảng đi vào Tin nhắn / Tương tác / Like page…, mỗi hình thức mua một kết quả giá bao nhiêu? | bảng nhóm theo mảng: chi · % chi mảng · kết quả · CP / kết quả · mũi tên |
+| Chi phí / tin nhắn theo mảng *(02/12/2026 chuyển sang ô phải)* | Mảng nào mua hội thoại rẻ/đắt? *(không ghi câu hỏi trên màn — bỏ 01/12/2026)* | cột ngang + bảng, chú thích cột |
 | Bảng chiến dịch | Chiến dịch nào ăn tiền không ra hội thoại, tệp nào đã nóng? | bảng sắp xếp được |
 | Chi phí / chuyển đổi theo kênh hiển thị (Google) | Kênh nào rẻ nhất để kéo khách tới quán? | cột ngang |
 | Cụm từ tìm kiếm | Khách tìm theo tên quán hay theo nhu cầu? | ô số + bảng |
@@ -1112,6 +1112,8 @@ Khối nào không trả lời được câu gì thì không có mặt. *(Cập 
 | CTR tất cả / CTR link | `clicks` / `link_click` ÷ hiển thị | |
 | Link click → tin nhắn | tin nhắn ÷ link click | nội dung dẫn vào inbox tốt tới đâu |
 | Tần suất 7 ngày | reach & hiển thị **cả cửa sổ 7 ngày**, cấp tài khoản (`ads_period_reach`) | KHÔNG lấy tần suất theo ngày-chiến dịch |
+| **Hình thức chạy** *(02/12/2026)* | `runFormat(tên, mục tiêu)` — đọc **tên** chiến dịch trước: Like Fanpage / LikePage / Page Likes → *Like page* · Mess / Messages → *Tin nhắn* · Engage / Video / Clip → *Tương tác* · Awareness / Reach → *Nhận diện* · Traffic / Click → *Truy cập* · Lead → *Lead*; không khớp thì theo mục tiêu đã gán (Lead tiệc → Lead, Tiếp cận → Nhận diện); còn lại *Khác* | Chỉ dùng ở khung hình thức chạy. Lý do không dùng thẳng `objective`: luật đoán mục tiêu ở API không có mẫu Like page (→ "Khác") và gộp chiến dịch tiệc cũ thành "Lead tiệc" dù tên ghi Mess / Engage / Click — xem §9.11 |
+| **CP / kết quả theo hình thức** | chi hình thức ÷ kết quả **chính** của hình thức: Tin nhắn ÷ cuộc trò chuyện mới · Tương tác ÷ `post_engagement` · Like page ÷ `like` (lượt thích trang) · Nhận diện = CPM (÷ 1.000 hiển thị) · Truy cập ÷ link click · Lead ÷ `lead`. *Khác* không có kết quả chuẩn → "—" | So được **trong cùng hình thức**, không so chéo. Mũi tên `costDelta` (tăng = đỏ). Khác CPTB ở khung theo mảng ở chỗ CPTB lọc theo mục tiêu đã gán, còn hình thức theo tên |
 | Reach | cấp tài khoản, tháng cuối kỳ | **không cộng được** qua tháng/chiến dịch/mảng → lọc mảng thì hiện "—" |
 
 Mọi tỉ lệ tính **từ tổng**. API chỉ trả số cộng được.
@@ -1171,7 +1173,7 @@ vì là thực thể khác. Thực chi = gold hệ thống · kế hoạch/mục
 | Cột mới ở fact | `link_clicks` · `leads` · `video_views` (≥3 giây) · `thruplays` |
 | `ads_daily_segment` | mart ngày × nền tảng × brand × **phễu** — mọi chỉ số, không chỉ chi tiêu |
 | `ads_period_reach` | reach/tần suất theo **tháng** và **7 ngày gần nhất**, cấp tài khoản + chiến dịch |
-| API | `/api/ads/performance` thêm khoá: `segments` · `segmentDaily` · `segmentMonthly` · `tiecByPage` · `campaigns` · `reach` · `efficiency` · `previous` · `syncedThrough`. Khoá cũ giữ nguyên |
+| API | `/api/ads/performance` thêm khoá: `segments` · `segmentDaily` · `segmentMonthly` · `tiecByPage` · `campaigns` · `reach` · `efficiency` · `previous` · `syncedThrough`. Khoá cũ giữ nguyên. **Thêm 02/12/2026:** `segmentCampaigns` (mảng × chiến dịch, kỳ đang xem + kỳ trước, có `postEngagements` · `pageLikes` đọc từ `raw.actions`) · `adsetSyncedThrough` |
 
 ### 9.9 Năm lỗi phát hiện & sửa trong lượt này
 
@@ -1210,3 +1212,50 @@ Lỗi 3–5 thấy nhờ chụp màn hình bằng Chrome headless: khung trình 
 
 Sync lại T1→T9/2026 ngày 28/09/2026: **2.406 dòng**, T1→T8 khớp Excel **0,00%** từng tháng,
 **T9 (01→27/09): 24.777.327đ** — lần đầu có. ACR T9 **chưa hiện** vì doanh thu T9 chưa trọn tháng (luật §3b).
+
+### 9.11 Chi phí theo hình thức chạy + kiểm tra Quà Tết — 02/12/2026
+
+**Đổi bố cục Tầng 2.** Khung *Chi tiệc theo page chạy* thay bằng **Chi phí theo hình thức chạy · từng mảng** và hai khung
+đổi chỗ: hình thức chạy ở **ô trái**, *Chi phí / tin nhắn theo mảng* sang **ô phải**. Khung mới hiện với mọi lựa chọn mảng.
+
+**Kiểm logic (DB, T11/2026)** — phát hiện hai lỗ ở mục tiêu đã gán (`dim_ads_campaign.objective`, luật `guessObjective` ở `api/ads/_shared.ts`):
+1. Chiến dịch Like page **không có mẫu riêng** → rơi vào *Khác*: `NCB - Like Fanpage`, `NDC | LikeFanpage 2026`, `NJFB - Like Fanpage`,
+   `NEC | LikePage | 2026` (T11: 3,50 tr), cùng `NCB | Page Likes | HCM`, `Noire JFB- Like Fanpage`, `Noire Dining- Like Fanpage` ở T1–T6.
+2. Chiến dịch tiệc T1–T7 bị gán gộp *Lead tiệc* dù tên ghi rõ hình thức (`… Tiệc - Mess`, `… Tiệc - Engage`, `… Tiệc - Click`).
+
+→ **Không sửa luật ở API** (dùng chung — M10 / build-reservation đọc `objective`). M5 tự phân loại lại theo tên trong `adsModel.ts`
+(`runFormat`), chỉ cho khung hình thức chạy. Kết quả Tương tác / Like page lấy từ `raw.actions` (`post_engagement`, `like`) — có cho
+**mọi** dòng `ads_campaign_daily` từ 07/01/2026. Tổng chi theo mảng của `segmentCampaigns` **khớp từng đồng** với `segments` (T11:
+NCB 8.814.073 · NDC 21.196.363 · NJFB 13.734.043 · Tiệc 18.987.368 đ).
+
+Số T11/2026 (kỳ trước 02/10–31/10):
+
+| Mảng | Hình thức | Chi | % mảng | Kết quả | CP / kết quả |
+|---|---|---:|---:|---:|---:|
+| NCB | Tương tác | 7,90 tr | 89,6% | 59.510 tương tác | 133 đ |
+| NCB | Like page | 0,91 tr | 10,4% | 102 like | 8.948 đ |
+| NDC | Tin nhắn | 12,59 tr | 59,4% | 406 tin nhắn | 31.000 đ |
+| NDC | Tương tác | 7,73 tr | 36,5% | 105.363 | 73 đ |
+| NDC | Like page | 0,88 tr | 4,2% | 44 like | 20.022 đ |
+| NJFB | Tin nhắn | 10,55 tr | 76,8% | 466 | 22.646 đ |
+| NJFB | Tương tác | 2,92 tr | 21,3% | 6.033 | 485 đ |
+| NJFB | Like page | 0,26 tr | 1,9% | 28 like | 9.202 đ |
+| Tiệc | Tin nhắn | 17,49 tr | 92,1% | 215 | 81.348 đ |
+| Tiệc | Like page | 1,45 tr | 7,7% | 639 like | 2.273 đ |
+| Tiệc | Tương tác | 0,05 tr | 0,2% | 23 | 1.959 đ |
+
+*Tiệc · Tin nhắn* và *Tiệc · Tương tác* ở bảng trên **vẫn gồm Quà Tết** vì chưa có số adset (xem dưới).
+
+**Quà Tết tách từ Tiệc — kiểm tra.** `ads_adset_daily` **vẫn trống** (02/12/2026): mọi lượt sync Meta từ 01/12 lỗi
+`META_GRAPH_FAILED:400:190` (token hết hạn; lượt gần nhất 01/12 17:55 UTC cho cửa sổ 25/11–01/12). Nên **mảng Quà Tết = 0 đ, toàn bộ
+chi Quà Tết đang nằm trong Tiệc**. Theo Excel T11 phần đó ≈ **817.542 đ** (772.496 đ adset Quà Tết trong `NEC | Messages | 2026` +
+45.046 đ trọn `NEC | Engagement`) → sau khi sync, Tiệc T11 18.987.368 → ~18.169.826 đ.
+- Màn hình nay có **ghi chú Quà Tết** ở Tầng 1 (khi lọc Tất cả / Tiệc / Quà Tết): chi Quà Tết, % trên chi Tiệc gốc (Tiệc + Quà Tết),
+  % chi Meta, tách từ chiến dịch nào (phần Quà Tết / cả chiến dịch), tin nhắn · CP/tin nhắn · lead. Khi số adset chưa phủ tới cuối kỳ,
+  ghi chú báo bằng chữ cam *"Quà Tết … vẫn đang nằm trong Tiệc"* thay vì im lặng hiện 0 đ (đọc `adsetSyncedThrough`).
+- Bảng adset không có `raw` → tương tác / like của adset Quà Tết chia theo **tỷ lệ chi trong ngày** (chiến dịch chạy toàn Quà Tết như
+  `NEC | Engagement` 30/11 → đúng 100%). Tin nhắn / lead / chi / hiển thị / link click tách chính xác từ adset.
+- **Việc cần làm (người vận hành):** cấp lại token Meta, rồi chạy `/api/ads/sync?from=2026-11-01&to=2026-11-30&platform=meta`.
+
+**Code chạm ngoài view (QT1.2 — chỉ THÊM):** `api/ads/_dashboard.ts` thêm hàm `segmentCampaigns()` + 2 khoá trả về, lỗi truy vấn này
+chỉ ghi log và bỏ khoá (không làm hỏng phần còn lại); `src/types/ads.ts` thêm `AdsSegmentCampaignRow` + 2 trường tuỳ chọn.
