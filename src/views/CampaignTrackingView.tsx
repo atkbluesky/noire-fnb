@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { PromoScoreTable } from '../components/common/PromoScoreTable';
 import { DeltaText } from '../components/common/DeltaText';
 import type { EChartsOption } from 'echarts';
-import { AlertTriangle, FlaskConical, Info, TrendingUp, TrendingDown } from 'lucide-react';
+import { FlaskConical, TrendingUp, TrendingDown } from 'lucide-react';
 import { useFilters } from '../context/FilterContext';
 import { CAMPAIGN } from '../data/campaign';
 import { BRAND_COLORS, HUB_DATA } from '../data';
@@ -882,15 +882,7 @@ export const CampaignTrackingView: React.FC = () => {
                 <div className="col-span-2"><span className="text-brand-muted">Kỳ nền:</span> {sel.base_from ? `${dmy(sel.base_from)} → ${dmy(sel.base_to)}` : '—'}</div>
                 <div className="col-span-2"><span className="text-brand-muted">Đối chứng:</span> {sel.control ?? '—'}{sel.control_factor !== null ? ` · hệ số mùa vụ ${formatNumber(sel.control_factor, 2)}` : ''}</div>
               </div>
-              {(sel.reason || sel.lever_note || (sel.measurable && sel.overlap.length > 0) || sel.ramp_warning) && (
-                <div className="space-y-1.5 rounded-lg border border-status-warning/40 bg-status-warningBg p-3">
-                  {sel.reason && <div className="flex gap-2"><Info className="h-4 w-4 shrink-0 text-status-warning" />{sel.reason}</div>}
-                  {sel.lever_note && <div className="flex gap-2"><AlertTriangle className="h-4 w-4 shrink-0 text-status-warning" />{sel.lever_note}</div>}
-                  {sel.measurable && sel.overlap.length > 0 && <div className="flex gap-2"><AlertTriangle className="h-4 w-4 shrink-0 text-status-warning" />Chạy CHỒNG KỲ với {sel.overlap.join(', ')} trên cùng cửa hàng — lift không tách được cho từng chương trình.</div>}
-                  {sel.ramp_warning && <div className="flex gap-2"><AlertTriangle className="h-4 w-4 shrink-0 text-status-warning" />Cửa hàng mới mở chưa lâu — doanh thu tự tăng theo đà mở mới, lift có thể bị thổi phồng.</div>}
-                </div>
-              )}
-              <PromoScoreTable c={sel} />
+              <PromoScoreTable c={sel} compact />
               {sel.prog.basis === 'ITEM' && (
                 <div className="rounded-lg border border-brand-border p-3">
                   <div className="text-[10px] uppercase tracking-wider text-brand-muted">Hoá đơn chứa món LTO — cấu thành DT CTKM</div>
