@@ -219,6 +219,52 @@ Lỗi sổ Sales — báo nguồn sửa:
 - `LEAD-0218`: chỉ có Input Date 2026-12-07, các cột khác trống — dòng rác.
 - Outlet `NOIRE` ×2 · `NOIRE JFB` vẫn chưa khai ở `dim_store.aliases`.
 
+## 6f. Làm mới sổ T11 + T12/2026 (02/12/2026)
+
+**Sổ Sales** `NOIRE_Booking_Tiec tháng 11.2026 .xlsx` (thay bản `..._T11.2026.xlsx.xlsx`; tên file có dấu cách trước `.xlsx`, loader vẫn nhận) —
+697 lead (111 đặt bàn nhỏ tách riêng), sheet `Sales Info` cùng cột. Chạy `python update.py` → dựng lại phần `booking` của 15 tháng (2025-10 … 2026-12).
+Chốt QA giữ **16/18** (#8, #10 đỏ từ trước); tsc sạch.
+
+**So với sổ 01/12 — chỉ đổi ít ô, số T1–T11 trên màn hình giữ nguyên:**
+
+- **+4 lead MKT nhận 01–02/12** (tổng lead nhận T12: 6 → 10, MKT 5 → 9). Cả 4 trống `Status` / `Outlet` / báo giá → tính là đang theo.
+- Sales đã sửa: `Source` `Sale` → `Sales` (1 lead T9) · `Nội Bộ` → `Nội bộ` (2 lead T10) · bổ sung `Event Type` = YEP cho 1 lead T11 ·
+  1 lead T11 trống `Status` → Pending · 1 lead đổi lý do mất → "Không liên lạc được".
+- 5 lead nhận T12/2025 được điền `Month` / `Year` (trước để trống), nhưng 3 lead gõ `Month = 1, Year = 2025` → tháng diễn ra 01/2025, trước cả ngày nhận — nhiều khả năng là 01/2026.
+
+**Sheet `Dashboard Booking` của sổ mới đã hết lỗi `#REF!`** và khớp loader cả 12 tháng 2026 (trục tháng diễn ra).
+Cột Pending/Tentative của Excel ít hơn "đang theo" của loader đúng bằng số lead trống `Status` (Excel tách riêng "Chưa rõ trạng thái").
+
+| Tháng diễn ra (mặc định) | Mọi nguồn | MKT |
+|---|---|---|
+| T11/2026 | 62 lead · 19 chốt · 5 theo · 38 mất · **731,6 tr** | 37 lead · 2 chốt · 65,1 tr |
+| T12/2026 | 59 lead · 14 chốt · 22 theo · 23 mất · **240,0 tr** (trước: 57 lead · 20 theo) | 48 lead · 5 chốt · 86,4 tr (trước: 46 lead) |
+
+| Tháng nhận lead | Mọi nguồn | MKT |
+|---|---|---|
+| T11/2026 | 120 lead · 20 chốt · 46 theo · 54 mất · 550,2 tr | 101 lead · 4 chốt · 158,4 tr |
+| T12/2026 (mới tới 02/12) | 10 lead · 3 chốt · 7 theo · 47,0 tr | 9 lead · 2 chốt · 28,0 tr |
+
+**Chi phí ads T12 — chưa có.** Sheet `ads_campaign_detail` chưa có T12 và Postgres M5.1 mới đồng bộ tới 30/11
+(`node scripts/build-booking-ads.mjs 2026-12` ra 0 chiến dịch — đã bỏ mục rỗng khỏi `booking_ads_api.json` để màn hình không hiểu là "chi 0 đ").
+Chọn T12 thì CPL / chi phí mỗi tiệc hiện `—`, ROAS ghi "không có chi phí ads trong kỳ". Có số thì chạy lại lệnh trên rồi `node scripts/build-data.mjs`.
+T11 giữ 18,99 tr từ file Meta.
+
+Lỗi sổ Sales — báo nguồn sửa (mới phát hiện lần này):
+
+- **`261119-0628`** (MKT, Confirmed, Closed 50 tr): nhận 19/11/2026 nhưng ngày sự kiện **15/01/2026**, `Year = 2026`. Loader không đảo được (ngày 19 > 12)
+  nên dùng ngày sự kiện → lead rơi vào **tháng nhận T1/2026** (đây là "+1 tiệc MKT 50 tr" của T1 ghi ở §6e) và tháng diễn ra T1/2026.
+  Nhiều khả năng tiệc diễn ra 15/01/**2027** → khi Sales sửa: T1/2026 bớt 50 tr; MKT nhận T11 lên 5 chốt · 208,4 tr; tháng diễn ra 01/2027 thêm 50 tr.
+  Sheet `Dashboard Booking` của Sales cũng đang tính khoản này vào T1/2026.
+- `260830-0522` (Nội bộ, Confirmed, 10 khách, Expected **900 tr**, chưa có Closed) — số báo giá khó tin cho tiệc 10 khách; loader không tính vì chưa có Closed.
+- `261201-0691` Confirmed nhưng trống Outlet / số khách / doanh thu.
+- Dòng tổng không có Lead ID ở cuối `Sales Info` (Expected 317,1 tr · Closed 343,3 tr) — loader bỏ qua đúng, nhưng nên xoá khỏi bảng dữ liệu.
+- **32 Confirmed chưa nhập Closed Revenue** — theo tháng diễn ra: T4 ×1 · T7 ×11 · T8 ×2 · **T9 ×15** · T10 ×2 (`261007-0471`, `260830-0522`) · T12 ×1 (`261201-0691`).
+  Chỉ 3 lead T10–T12 là có thể chưa kịp nhập; 29 lead T4–T9 tiệc đã diễn ra xong mà vẫn trống tiền → lịch doanh thu T7, T9 đang thấp hơn thực tế (T9 hiện 0 đ).
+- Vẫn còn: **73 lead không Confirmed có số ở Closed Revenue (1,65 tỷ)** · 28 lead trống `Status` ·
+  278 lead trống `Event Type` · Outlet `NOIRE` ×4 · `NOIRE JFB` ×1 chưa khai ở `dim_store.aliases` · `LEAD-0218` dòng rác ·
+  ngày nhận gõ đảo của `261008-0374`, `261009-0426`, `LEAD-0519`, `261104-0561` (loader tự sửa như §6e).
+
 ## 7. Còn thiếu
 
 | Thiếu | Hệ quả | Cách lấp |
