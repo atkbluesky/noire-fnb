@@ -381,3 +381,122 @@ export const effRatios = (e: Eff) => ({
   cpt: e.msgMessages > 0 ? e.msgSpend / e.msgMessages : null,
   cpl: e.leads > 0 ? e.leadSpend / e.leads : null,
 });
+
+/* ─── Hình thức chạy (thêm 02/12/2026) ──────────────────────────────────────
+   Trục THỨ HAI trong một mảng: tiền của NCB đi vào Tin nhắn, Tương tác hay Like page — mỗi hình thức
+   mua một loại KẾT QUẢ khác nhau, nên chi phí / kết quả chỉ so được TRONG cùng hình thức.
+   Đọc từ TÊN chiến dịch trước, mục tiêu đã gán (dim_ads_campaign.objective) sau:
+     · Luật đoán mục tiêu ở API không có mẫu Like page → "NCB - Like Fanpage", "NEC | LikePage" rơi vào "Khác".
+     · Chiến dịch tiệc cũ bị gán gộp "Lead tiệc" dù tên ghi rõ Mess / Engage / Click.
+   Phân loại này CHỈ dùng ở khung "Chi phí theo hình thức chạy" — CPTB của khung theo mảng vẫn theo
+   mục tiêu đã gán (`efficiency()` ở API), không đổi. */
+export type RunFormat = 'Tin nhắn' | 'Tương tác' | 'Like page' | 'Nhận diện' | 'Truy cập' | 'Lead' | 'Khác';
+
+/** Thứ tự hiển thị cố định trong mỗi mảng. */
+export const RUN_FORMATS: RunFormat[] = ['Tin nhắn', 'Tương tác', 'Like page', 'Nhận diện', 'Truy cập', 'Lead', 'Khác'];
+
+export function runFormat(name: string, objective: string): RunFormat {
+  const n = name.normalize('NFC').toLowerCase();
+  if (/like\s*-?\s*(fan)?\s*page|page\s*likes?/.test(n)) return 'Like page';
+  if (/\bmess(age)?s?\b|tin nhắn|inbox/.test(n)) return 'Tin nhắn';
+  if (/engage(ment)?|tương tác|video|clip|reel/.test(n)) return 'Tương tác';
+  if (/awareness|\breach\b|nhận (diện|biết)/.test(n)) return 'Nhận diện';
+  if (/traffic|\bclick\b/.test(n)) return 'Truy cập';
+  if (/\blead\b/.test(n)) return 'Lead';
+  if (objective === 'Tin nhắn' || objective === 'Tương tác') return objective;
+  if (objective === 'Tiếp cận') return 'Nhận diện';
+  if (objective === 'Lead tiệc') return 'Lead';
+  return 'Khác';
+}
+
+/** Kết quả chính của từng hình thức. `per` = chi phí tính trên bao nhiêu kết quả (CPM = 1.000 hiển thị). */
+export const FORMAT_RESULT: Record<RunFormat, { unit: string; costLabel: string; per: number } | null> = {
+  'Tin nhắn': { unit: 'tin nhắn', costLabel: 'CP / tin nhắn', per: 1 },
+  'Tương tác': { unit: 'tương tác', costLabel: 'CP / tương tác', per: 1 },
+  'Like page': { unit: 'like trang', costLabel: 'CP / like', per: 1 },
+  'Nhận diện': { unit: 'hiển thị', costLabel: 'CPM', per: 1000 },
+  'Truy cập': { unit: 'link click', costLabel: 'CP / click', per: 1 },
+  'Lead': { unit: 'lead', costLabel: 'CP / lead', per: 1 },
+  'Khác': null,
+};
+
+interface FormatAdd {
+  spend: number; impressions: number; linkClicks: number; messages: number; leads: number;
+  postEngagements: number; pageLikes: number;
+}
+
+const formatResultOf = (f: RunFormat, a: FormatAdd): number | null => {
+  switch (f) {
+    case 'Tin nhắn': return a.messages;
+    case 'Tương tác': return a.postEngagements;
+    case 'Like page': return a.pageLikes;
+    case 'Nhận diện': return a.impressions;
+    case 'Truy cập': return a.linkClicks;
+    case 'Lead': return a.leads;
+    default: return null;
+  }
+};
+
+export const formatCost = (f: RunFormat, a: FormatAdd): number | null => {
+  const r = formatResultOf(f, a);
+  const def = FORMAT_RESULT[f];
+  return def && r && r > 0 ? (a.spend / r) * def.per : null;
+};
+
+export interface FormatRow extends FormatAdd {
+  segment: AdsSegment;
+  format: RunFormat;
+  campaigns: string[];
+  /** Kết quả chính (null = hình thức "Khác", không có kết quả chuẩn). */
+  result: number | null;
+  cost: number | null;
+  /** Phần chi của hình thức trong mảng. */
+  share: number | null;
+  costDelta: PeriodDelta;
+}
+
+type CampaignLike = FormatAdd & { period: 'cur' | 'prev'; segment: AdsSegment; campaignName: string; objective: string };
+
+const sumFormat = (rows: CampaignLike[]): FormatAdd => rows.reduce<FormatAdd>((a, r) => ({
+  spend: a.spend + r.spend, impressions: a.impressions + r.impressions, linkClicks: a.linkClicks + r.linkClicks,
+  messages: a.messages + r.messages, leads: a.leads + r.leads,
+  postEngagements: a.postEngagements + r.postEngagements, pageLikes: a.pageLikes + r.pageLikes,
+}), { spend: 0, impressions: 0, linkClicks: 0, messages: 0, leads: 0, postEngagements: 0, pageLikes: 0 });
+
+/**
+ * Mảng × hình thức. `rows` = kỳ đang xem (số hiển thị); `cmpRows` = nguồn cho mũi tên tăng/giảm
+ * (cùng `rows` khi kỳ trước có số; khác khi so tháng cuối kỳ — xem DigitalAdsView).
+ */
+export function formatBreakdown(rows: CampaignLike[], cmpRows: CampaignLike[], segs: AdsSegment[]): FormatRow[] {
+  const key = (r: CampaignLike) => `${r.segment}|${runFormat(r.campaignName, r.objective)}`;
+  const group = (src: CampaignLike[], period: 'cur' | 'prev') => {
+    const m = new Map<string, CampaignLike[]>();
+    for (const r of src) if (r.period === period && segs.includes(r.segment)) m.set(key(r), [...(m.get(key(r)) ?? []), r]);
+    return m;
+  };
+  const cur = group(rows, 'cur');
+  const cmpCur = group(cmpRows, 'cur');
+  const cmpPrev = group(cmpRows, 'prev');
+  const segSpend = new Map<string, number>();
+  for (const [k, rs] of cur) segSpend.set(k.split('|')[0], (segSpend.get(k.split('|')[0]) ?? 0) + sumFormat(rs).spend);
+
+  const out: FormatRow[] = [];
+  for (const segment of segs) for (const format of RUN_FORMATS) {
+    const rs = cur.get(`${segment}|${format}`);
+    if (!rs) continue;
+    const a = sumFormat(rs);
+    if (Math.abs(a.spend) < 1) continue;
+    const c = cmpCur.get(`${segment}|${format}`);
+    const p = cmpPrev.get(`${segment}|${format}`);
+    const total = segSpend.get(segment) ?? 0;
+    out.push({
+      ...a, segment, format,
+      campaigns: [...new Set(rs.map(r => r.campaignName))],
+      result: formatResultOf(format, a),
+      cost: formatCost(format, a),
+      share: total > 0 ? a.spend / total : null,
+      costDelta: costDelta(c ? formatCost(format, sumFormat(c)) : null, p ? formatCost(format, sumFormat(p)) : null),
+    });
+  }
+  return out;
+}

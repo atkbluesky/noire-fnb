@@ -80,7 +80,7 @@ Hệ thống luôn tính ACR trên tháng trọn kỳ gần nhất và ghi rõ �
 - Vẽ bằng `DeltaText` qua `Delta` trong `ads/AdsDashboard.tsx`: luôn có icon + màu, không còn vùng xám ±5% / ±10%
   (`status` của `costDelta` / `volumeDelta` vẫn giữ vùng đó cho đánh giá ngưỡng, không dùng để tô mũi tên).
 - **Ngoại lệ “càng thấp càng tốt”** (`costDelta`): Chi phí / hành động · CPTB · CPL · CPM · CPC link · CP / chuyển đổi ·
-  CPTB trong bảng theo mảng — icon theo hướng thật, **tăng = đỏ, giảm = xanh**.
+  CPTB trong bảng theo mảng · CP / kết quả trong khung *Chi phí theo hình thức chạy* (02/12/2026) — icon theo hướng thật, **tăng = đỏ, giảm = xanh**.
 - Chi media (tổng · Meta · Google) theo quy tắc mặc định: tăng = xanh, giảm = đỏ (trước đây để xám).
 - **Kỳ so sánh:** kỳ trước cùng số ngày do API trả (`api.previous`). Kỳ chọn bắt đầu từ tháng dữ liệu đầu tiên thì kỳ đó rỗng
   → `DigitalAdsView` gọi thêm API cho **tháng cuối kỳ** và mũi tên so tháng đó với kỳ trước cùng số ngày của nó

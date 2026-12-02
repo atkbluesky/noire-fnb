@@ -129,6 +129,73 @@ async function efficiency(sql: Sql, start: string, end: string) {
       from c group by 1`;
 }
 
+/**
+ * Chi + kết quả theo MẢNG × CHIẾN DỊCH (thêm 02/12/2026) — M5 gom theo hình thức chạy.
+ * Kết quả Tương tác (`post_engagement`) và Like page (`like`) chỉ có trong `raw.actions` cấp chiến dịch.
+ * Adset Quà Tết: chuyển sang QUA_TET như `efficiency()`. Bảng adset không có `raw` nên phần
+ * tương tác / like của adset Quà Tết chia theo TỶ LỆ CHI trong ngày (chiến dịch chạy toàn Quà Tết → đúng 100%).
+ */
+async function segmentCampaigns(sql: Sql, start: string, end: string) {
+  const seg = sql.unsafe(SEGMENT_SQL);
+  const gift = sql.unsafe(GIFT_ADSET);
+  return sql<Raw[]>`
+    with f as (
+      select f.stat_date, f.campaign_id, f.spend, f.impressions, f.link_clicks,
+             f.messaging_conversations as messages, f.leads,
+             coalesce(x.pe, 0) as pe, coalesce(x.pl, 0) as pl
+        from ads_campaign_daily f
+        left join lateral (
+          select sum((a->>'value')::numeric) filter (where a->>'action_type' = 'post_engagement') as pe,
+                 sum((a->>'value')::numeric) filter (where a->>'action_type' = 'like') as pl
+            from jsonb_array_elements(case when jsonb_typeof(f.raw->'actions') = 'array' then f.raw->'actions' else '[]'::jsonb end) a
+        ) x on true
+       where f.platform = 'meta' and f.stat_date between ${start}::date and ${end}::date
+    ), g as (
+      select stat_date, campaign_id, sum(spend) as spend, sum(impressions) as impressions,
+             sum(link_clicks) as link_clicks, sum(messaging_conversations) as messages, sum(leads) as leads
+        from ads_adset_daily
+       where platform = 'meta' and ${gift} and stat_date between ${start}::date and ${end}::date
+       group by 1, 2
+    ), j as (
+      select f.*, coalesce(g.spend, 0) as g_spend, coalesce(g.impressions, 0) as g_impr,
+             coalesce(g.link_clicks, 0) as g_lc, coalesce(g.messages, 0) as g_msg, coalesce(g.leads, 0) as g_leads,
+             case when f.spend > 0 then least(coalesce(g.spend, 0) / f.spend, 1) else 0 end as g_share
+        from f left join g on g.stat_date = f.stat_date and g.campaign_id = f.campaign_id
+    ), u as (
+      select ${seg} as segment, j.campaign_id, d.campaign_name, d.objective,
+             j.spend - j.g_spend as spend, j.impressions - j.g_impr as impressions, j.link_clicks - j.g_lc as link_clicks,
+             j.messages - j.g_msg as messages, j.leads - j.g_leads as leads,
+             j.pe * (1 - j.g_share) as pe, j.pl * (1 - j.g_share) as pl
+        from j join dim_ads_campaign d on d.platform = 'meta' and d.campaign_id = j.campaign_id
+      union all
+      select 'QUA_TET', j.campaign_id, d.campaign_name, d.objective,
+             j.g_spend, j.g_impr, j.g_lc, j.g_msg, j.g_leads, j.pe * j.g_share, j.pl * j.g_share
+        from j join dim_ads_campaign d on d.platform = 'meta' and d.campaign_id = j.campaign_id
+       where j.g_spend <> 0
+    )
+    select segment, campaign_id, campaign_name, objective,
+           coalesce(sum(spend), 0)::float as spend, coalesce(sum(impressions), 0)::float as impressions,
+           coalesce(sum(link_clicks), 0)::float as link_clicks, coalesce(sum(messages), 0)::float as messages,
+           coalesce(sum(leads), 0)::float as leads, coalesce(sum(pe), 0)::float as pe, coalesce(sum(pl), 0)::float as pl
+      from u group by 1, 2, 3, 4
+    having abs(sum(spend)) > 0.5`;
+}
+
+const scRow = (period: 'cur' | 'prev', r: Raw) => ({
+  period,
+  segment: String(r.segment),
+  campaignId: String(r.campaign_id),
+  campaignName: String(r.campaign_name ?? r.campaign_id),
+  objective: String(r.objective ?? 'Khác'),
+  spend: num(r.spend),
+  impressions: num(r.impressions),
+  linkClicks: num(r.link_clicks),
+  messages: num(r.messages),
+  leads: num(r.leads),
+  postEngagements: num(r.pe),
+  pageLikes: num(r.pl),
+});
+
 export async function dashboardExtras(sql: Sql, start: string, end: string) {
   const prev = previousWindow(start, end);
   const seg = sql.unsafe(SEGMENT_SQL);
@@ -137,6 +204,15 @@ export async function dashboardExtras(sql: Sql, start: string, end: string) {
   const gift = sql.unsafe(GIFT_ADSET);
 
   const [effCur, effPrev] = await Promise.all([efficiency(sql, start, end), efficiency(sql, prev.start, prev.end)]);
+  // Thêm 02/12/2026 — chi theo hình thức chạy (M5). Lỗi ở đây không làm hỏng phần còn lại của màn hình.
+  const [scCur, scPrev, adsetSync] = await Promise.all([
+    segmentCampaigns(sql, start, end),
+    segmentCampaigns(sql, prev.start, prev.end),
+    sql<Raw[]>`select max(stat_date)::text as d from ads_adset_daily where platform = 'meta'`,
+  ]).catch((error) => {
+    console.error('[ads-dashboard:segmentCampaigns]', error);
+    return [null, null, null] as const;
+  });
   const [cur, before, daily, monthly, tiec, tiecNet, campaigns, reachRows, synced] = await Promise.all([
     sql<Raw[]>`select ${seg} as segment, ${add} from ${src}
       where platform = 'meta' and stat_date between ${start}::date and ${end}::date group by 1`,
@@ -247,5 +323,10 @@ export async function dashboardExtras(sql: Sql, start: string, end: string) {
       return { segment: s, current: pick(effCur), previous: pick(effPrev) };
     }),
     syncedThrough: synced[0]?.d ? String(synced[0].d) : null,
+    segmentCampaigns: scCur && scPrev ? [
+      ...scCur.map(r => scRow('cur', r)),
+      ...scPrev.map(r => scRow('prev', r)),
+    ] : undefined,
+    adsetSyncedThrough: adsetSync ? (adsetSync[0]?.d ? String(adsetSync[0].d) : null) : undefined,
   };
 }
