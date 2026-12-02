@@ -32,6 +32,7 @@
 > Thiết kế, định nghĩa chỉ số, giả định: [`M5_1_Ads_Auto.md` §9](M5_1_Ads_Auto.md). Màn hình Excel mô tả trong file này (nút EXPORT · bản cũ) **đã gỡ khỏi M5 ngày 14/10/2026** — dữ liệu `MKT_DATA.ads_*` vẫn dựng và chỉ còn dùng để đối chiếu với API (M5_1 §3d).
 > **01/12/2026:** bỏ dòng text câu hỏi (`question`) và dòng ghi chú phụ (`note`) dưới `TierHeader` của cả 3 tầng (Tổng quan · Meta Ads · Google Ads) trong `src/views/ads/AdsDashboard.tsx`; chỉ giữ huy hiệu tầng và tiêu đề tầng. Sắp xếp lại 5 thẻ KPI Tầng 1 theo thứ tự: **Tổng chi media trong kỳ → ACR → Hành động inbound → Tỷ trọng kênh → Chi phí / hành động**.
 > **02/12/2026:** bỏ mô tả (`description`) và đoạn chú thích dưới bảng ở khung *Chi phí theo hình thức chạy · từng mảng*, và bỏ đoạn chú thích dưới bảng ở khung *Chi phí / tin nhắn theo mảng* trong `src/views/ads/AdsDashboard.tsx`.
+> **02/12/2026 (lượt 2):** gỡ dòng *Nguồn số liệu* (`Meta + Google Ads API · theo ngày × chiến dịch · đồng bộ tới …`) ở `DigitalAdsView.tsx` (khung chỉ còn hiện khi có tháng đang chạy hoặc cảnh báo lệch đối chiếu API vs Excel); ở `AdsDashboard.tsx`, gỡ mô tả (`description`) của các khung *Tỷ trọng kênh trong kỳ*, *Giải ngân · kế hoạch lũy kế so với thực chi*, *Chi Meta và kết quả theo ngày/tuần*, *Chiến dịch Meta trong kỳ*, gỡ đoạn chú thích kế hoạch dưới bảng *Giải ngân* và bỏ viền trong (`border border-brand-border`) của bảng *Giải ngân* (chỉ giữ viền ngoài của `Card`).
 
 ---
 

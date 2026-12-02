@@ -19,8 +19,6 @@ import type { AdsDashboardResponse } from '../types/ads';
 import { AdsDashboard } from './ads/AdsDashboard';
 import { adsMonths, isAdsOnlyMonth, monthEnd, yesterdayIct } from './ads/adsModel';
 
-const dmy = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
-
 export const DigitalAdsView: React.FC = () => {
   const { filters, setTo } = useFilters();
 
@@ -109,34 +107,27 @@ export const DigitalAdsView: React.FC = () => {
         <h2 className="text-xl font-extrabold text-brand-text font-display">M5 · Digital Ads (Meta &amp; Google)</h2>
       </div>
 
-      {/* Dòng nguồn — chỉ còn API (Meta Marketing API + Google Ads API), không còn công tắc Excel. */}
-      <div className="rounded-xl border border-brand-border bg-brand-surface p-3 text-xs space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[10px] font-extrabold uppercase tracking-widest text-brand-muted">Nguồn số liệu</span>
-          <span className="text-[11px] text-brand-text">
-            {state === 'loading' ? 'đang gọi API…'
-              : state === 'ready' && api
-                ? <>{api.google?.ready ? 'Meta + Google Ads API' : 'Meta Marketing API (Google từ Excel dự phòng)'} · theo ngày × chiến dịch
-                    {' '}· đồng bộ tới <b>{api.syncedThrough ? dmy(api.syncedThrough) : "—"}</b></>
-                : 'API chưa sẵn sàng'}
-          </span>
+      {(running.length > 0 || (reconcile && reconcile.level !== 'ok')) && (
+        <div className="rounded-xl border border-brand-border bg-brand-surface p-3 text-xs space-y-2">
           {running.length > 0 && (
-            <span className="rounded bg-brand-gold/15 px-1.5 py-0.5 text-[10px] font-bold text-brand-gold">
-              {running.map(formatMonthLabel).join(', ')} đang chạy · số tới hôm qua · chưa có doanh thu POS nên chưa tính ACR
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded bg-brand-gold/15 px-1.5 py-0.5 text-[10px] font-bold text-brand-gold">
+                {running.map(formatMonthLabel).join(', ')} đang chạy · số tới hôm qua · chưa có doanh thu POS nên chưa tính ACR
+              </span>
+            </div>
+          )}
+          {reconcile && reconcile.level !== 'ok' && (
+            <div className={`rounded-lg border p-2 text-[11px] ${
+              reconcile.level === 'warn' ? 'border-status-warning/40 bg-status-warningBg/20 text-status-warning'
+                : 'border-status-bad/40 bg-status-badBg/20 text-status-bad'}`}>
+              <b>Đối chiếu Meta API vs Excel</b> ({reconcile.shared.map(formatMonthLabel).join(', ')}):
+              {' '}API {formatVND(reconcile.apiSum)} · Excel {formatVND(reconcile.xlSum)} · lệch <b>{(reconcile.diff * 100).toFixed(2)}%</b>
+              {reconcile.level === 'bad' && ' — VƯỢT 2%, sai cấu trúc chứ không phải làm tròn. Không dùng nguồn API cho tới khi tìm ra nguyên nhân.'}
+              {reconcile.level === 'warn' && ' — trong ngưỡng nhưng cần ghi QA.'}
+            </div>
           )}
         </div>
-        {reconcile && reconcile.level !== 'ok' && (
-          <div className={`rounded-lg border p-2 text-[11px] ${
-            reconcile.level === 'warn' ? 'border-status-warning/40 bg-status-warningBg/20 text-status-warning'
-              : 'border-status-bad/40 bg-status-badBg/20 text-status-bad'}`}>
-            <b>Đối chiếu Meta API vs Excel</b> ({reconcile.shared.map(formatMonthLabel).join(', ')}):
-            {' '}API {formatVND(reconcile.apiSum)} · Excel {formatVND(reconcile.xlSum)} · lệch <b>{(reconcile.diff * 100).toFixed(2)}%</b>
-            {reconcile.level === 'bad' && ' — VƯỢT 2%, sai cấu trúc chứ không phải làm tròn. Không dùng nguồn API cho tới khi tìm ra nguyên nhân.'}
-            {reconcile.level === 'warn' && ' — trong ngưỡng nhưng cần ghi QA.'}
-          </div>
-        )}
-      </div>
+      )}
 
       {state === 'loading'
         ? <div className="rounded-xl border border-brand-border bg-brand-surface p-10 text-center text-xs text-brand-muted animate-pulse">Đang tải số liệu quảng cáo…</div>
