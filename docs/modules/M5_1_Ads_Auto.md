@@ -1044,8 +1044,8 @@ Ghi ra để không ai tưởng là bỏ sót.
 | Mảng | Gồm | Mẫu số ACR |
 |---|---|---|
 | **NCB · NDC · NJFB** | chi `funnel = store` của từng brand | `store_month.net` của brand |
-| **Tiệc · NEC** | chi `funnel = booking` — **bất kể chạy trên page nào**, đã trừ adset Quà Tết | *không áp dụng* — doanh thu tiệc ở M10 |
-| **Quà Tết** *(thêm 01/12/2026)* | **adset** tên chứa "Quà Tết" (`ads_adset_daily`), tách khỏi chiến dịch chứa nó | *không áp dụng* — như Tiệc: trong ACR toàn hệ thống, ngoài ACR ăn tại chỗ |
+| **Booking Tiệc · NEC** | chi `funnel = booking` — **bất kể chạy trên page nào**, đã trừ adset Quà Tết | *không áp dụng* — doanh thu tiệc ở M10 |
+| **Quà Tết** *(thêm 01/12/2026, mở rộng 02/12/2026)* | **chiến dịch** tên chứa "Quà Tết" → cả chiến dịch; hoặc **adset** tên chứa "Quà Tết" trong chiến dịch khác (`ads_adset_daily`) → chỉ adset đó | *không áp dụng* — như Tiệc: trong ACR toàn hệ thống, ngoài ACR ăn tại chỗ |
 | Tuyển dụng | `funnel = hr` | ngoài mọi con số, chỉ hiện ở khung ghi chú |
 
 **Quà Tết (người vận hành chốt 01/12/2026).** Quà Tết KHÔNG chạy thành chiến dịch riêng mà là nhóm quảng cáo trong
@@ -1259,3 +1259,28 @@ chi Quà Tết đang nằm trong Tiệc**. Theo Excel T11 phần đó ≈ **817.
 
 **Code chạm ngoài view (QT1.2 — chỉ THÊM):** `api/ads/_dashboard.ts` thêm hàm `segmentCampaigns()` + 2 khoá trả về, lỗi truy vấn này
 chỉ ghi log và bỏ khoá (không làm hỏng phần còn lại); `src/types/ads.ts` thêm `AdsSegmentCampaignRow` + 2 trường tuỳ chọn.
+
+### 9.12 Luật Quà Tết theo tên + gọn bố cục Booking Tiệc / Quà Tết — 02/12/2026
+
+**Luật người vận hành chốt:** `NEC | Engagement | Quà Tết` → **Quà Tết**; `NEC | Messages | Tiệc` → **Booking Tiệc**; tương tự cho các chiến dịch sau.
+Cài trong `api/ads/_dashboard.ts` (chỉ ảnh hưởng màn M5; mart `ads_daily_segment` và `tiecByPage` giữ nguyên → M4 / M10 không đổi số):
+
+| Ưu tiên | Điều kiện | Mảng |
+|---|---|---|
+| 1 | **Tên chiến dịch** chứa "Quà Tết" | Quà Tết — cả chiến dịch, đọc thẳng `ads_campaign_daily`, **không cần số adset** |
+| 2 | **Tên nhóm quảng cáo** chứa "Quà Tết" trong chiến dịch khác (vd. `NEC | Messages | 2026`) | Quà Tết — chỉ phần adset đó (cần `ads_adset_daily`) |
+| 3 | còn lại, `funnel = booking` | Booking Tiệc |
+
+- Mẫu tên: `qu[aàáảãạ…][ _-]*t[eêếềểễệ…]t`, so sau khi chuẩn hoá **NFC** (tên gõ kiểu tổ hợp dấu vẫn bắt được), không phân biệt hoa thường.
+- Adset "Quà Tết" nằm **trong** chiến dịch đã mang tên Quà Tết thì bỏ qua — không trừ hai lần.
+- Áp cho: thẻ, theo ngày / tháng, CPTB / CPL (`efficiency`), bảng chiến dịch, khung hình thức chạy (`segmentCampaigns`). Dòng Quà Tết tách từ adset ghi tên `<chiến dịch> · adset Quà Tết`.
+- **Thử trên DB trong transaction rồi rollback** (adset giả 772.496 đ · 5 tin nhắn trong `NEC | Messages | 2026` + đổi tên `NEC | Engagement` → `… | Quà Tết`):
+  Booking Tiệc T11 18.987.368 → **18.169.826 đ**, Quà Tết **817.542 đ**, tổng Meta 62.731.847 đ không đổi; CPTB Quà Tết 154.499 đ, Booking Tiệc 79.606 đ.
+
+**Bố cục:** gỡ hai khung ghi chú *Quà Tết · tách từ Tiệc* và *Tiệc · Catering* ở cuối Tầng 1 (khung *Tuyển dụng* giữ). Quà Tết nay nằm **trong**
+*Chi phí theo hình thức chạy · từng mảng* và *Chi phí / tin nhắn theo mảng* như một mảng. Khi kỳ có ngày từ **17/11/2026** (`QUA_TET_FIRST_DAY`)
+mà số nhóm quảng cáo chưa phủ tới cuối kỳ, hai bảng hiện dòng Quà Tết chữ cam *"Chưa có số nhóm quảng cáo … vẫn đang tính ở Booking Tiệc"* —
+không im lặng hiện 0 đ. Nhãn mảng Tiệc đổi thành **Booking Tiệc · NEC**; nhóm chiến dịch "Tiệc · Catering" → "Booking Tiệc".
+
+**Token:** vẫn **phải cấp lại token Meta** dù adset Quà Tết đã tắt — (1) số T11 của adset Quà Tết trong `NEC | Messages | 2026` chỉ lấy được từ Meta API;
+(2) mọi lượt sync Meta từ 01/12 đều lỗi 190 → số tháng 12 của **mọi** chiến dịch chưa vào. Sau khi cấp: chạy sync T11 (`from=2026-11-01&to=2026-11-30`) rồi tháng 12.

@@ -6,7 +6,7 @@
  *
  * Trục phân tách chính là MẢNG (M5_1 §9.1):
  *   funnel `booking` → TIEC (bất kể page) · `hr` → HR · còn lại → brand của page.
- *   Adset tên "Quà Tết" → QUA_TET (thêm 01/12/2026, xem SEGMENT_SRC).
+ *   Chiến dịch tên "Quà Tết" → QUA_TET; adset tên "Quà Tết" trong chiến dịch khác → chỉ adset đó (xem GIFT_PAT).
  */
 import { shiftDays, type Sql } from './_shared.js';
 import { googleDashboard } from './_googleDashboard.js';
@@ -33,32 +33,52 @@ const ADDITIVE_SQL = `
   coalesce(sum(conversions), 0)::float             as conversions`;
 
 /**
- * Adset "Quà Tết" (thêm 01/12/2026). Quà Tết chạy thành NHÓM QUẢNG CÁO bên trong chiến dịch tiệc
- * (`NEC | Messages | 2026`) — ở cấp chiến dịch không tách được, nên lấy từ `ads_adset_daily`.
- * Bắt cả "Quà Tết" / "QUA TET" / "quà tết".
+ * Quà Tết (thêm 01/12/2026, mở rộng 02/12/2026 theo luật người vận hành chốt):
+ *   · TÊN CHIẾN DỊCH chứa "Quà Tết" (vd. `NEC | Engagement | Quà Tết`) → CẢ chiến dịch sang QUA_TET.
+ *   · Chiến dịch khác (vd. `NEC | Messages | 2026` — Booking Tiệc) có NHÓM QUẢNG CÁO tên "Quà Tết"
+ *     → chỉ phần adset đó sang QUA_TET (lấy từ `ads_adset_daily`), phần còn lại giữ mảng gốc.
+ * Tên được chuẩn hoá NFC trước khi so (tên gõ kiểu tổ hợp dấu vẫn bắt được). Bắt "Quà Tết" / "QUA TET" / "quà-tết".
  */
-const GIFT_ADSET = `adset_name ~* 'qu[aàÀ][[:space:]]*t[eếẾ]t'`;
+const GIFT_PAT = 'qu[aàáảãạAÀÁẢÃẠ][[:space:]_-]*t[eêếềểễệEÊẾỀỂỄỆ]t';
+const giftName = (col: string) => `normalize(coalesce(${col}, ''), NFC) ~* '${GIFT_PAT}'`;
+/** Chiến dịch Quà Tết (theo tên chiến dịch). `c` = alias của dim_ads_campaign. */
+const GIFT_CAMPAIGN = (c: string) => giftName(`${c}.campaign_name`);
+/** Adset Quà Tết nằm trong chiến dịch KHÔNG mang tên Quà Tết (tránh trừ hai lần). */
+const GIFT_ADSET = (a: string, c: string) => `${giftName(`${a}.adset_name`)} and not ${GIFT_CAMPAIGN(c)}`;
+
+/** Mảng ở cấp CHIẾN DỊCH (truy vấn join dim): chiến dịch tên Quà Tết → QUA_TET, còn lại theo phễu / brand. */
+const CAMPAIGN_SEGMENT_SQL = (c: string) => `case when ${GIFT_CAMPAIGN(c)} then 'QUA_TET' else ${SEGMENT_SQL} end`;
 
 /** Cột cộng được của mart, theo đúng thứ tự — dùng cho bút toán chuyển mảng bên dưới. */
 const SEG_COLS = `stat_date, platform, brand, funnel, spend, impressions, clicks, link_clicks,
   messaging_conversations, leads, video_views, thruplays, conversions`;
-const giftRows = (sign: '-' | '', funnel: string) => `
+const giftAdsetRows = (sign: '-' | '', funnel: string) => `
   select a.stat_date, a.platform, coalesce(nullif(c.brand, ''), 'Không xác định'), ${funnel},
          ${sign}a.spend, ${sign}a.impressions, ${sign}a.clicks, ${sign}a.link_clicks,
          ${sign}a.messaging_conversations, ${sign}a.leads, ${sign}a.video_views, ${sign}a.thruplays, 0::numeric
     from ads_adset_daily a
     left join dim_ads_campaign c on c.platform = a.platform and c.campaign_id = a.campaign_id
-   where a.${GIFT_ADSET}`;
+   where ${GIFT_ADSET('a', 'c')}`;
+/** Cùng cách dựng brand / funnel như `ads_refresh_daily_segment` để dòng âm rơi đúng mảng gốc. */
+const giftCampaignRows = (sign: '-' | '', funnel: string) => `
+  select f.stat_date, f.platform, coalesce(nullif(c.brand, ''), 'Không xác định'), ${funnel},
+         ${sign}f.spend, ${sign}f.impressions, ${sign}f.clicks, ${sign}f.link_clicks,
+         ${sign}f.messaging_conversations, ${sign}f.leads, ${sign}f.video_views, ${sign}f.thruplays, ${sign}coalesce(f.conversions, 0)
+    from ads_campaign_daily f
+    join dim_ads_campaign c on c.platform = f.platform and c.campaign_id = f.campaign_id
+   where ${GIFT_CAMPAIGN('c')}`;
 
 /**
- * Nguồn MẢNG của màn M5 = mart `ads_daily_segment` + bút toán chuyển adset Quà Tết:
- * dòng ÂM ở mảng gốc của chiến dịch chứa nó, dòng DƯƠNG ở funnel ảo `gift` (→ QUA_TET).
- * Tổng không đổi. Mart gốc (M4, M10 đang đọc) GIỮ NGUYÊN — tách chỉ xảy ra ở màn M5.
+ * Nguồn MẢNG của màn M5 = mart `ads_daily_segment` + bút toán chuyển Quà Tết (chiến dịch + adset):
+ * dòng ÂM ở mảng gốc, dòng DƯƠNG ở funnel ảo `gift` (→ QUA_TET). Tổng không đổi.
+ * Mart gốc (M4, M10 đang đọc) GIỮ NGUYÊN — tách chỉ xảy ra ở màn M5.
  */
 const SEGMENT_SRC = `(
   select ${SEG_COLS} from ads_daily_segment
-  union all ${giftRows('-', "coalesce(c.funnel, 'store')")}
-  union all ${giftRows('', "'gift'")}
+  union all ${giftCampaignRows('-', "coalesce(c.funnel, 'store')")}
+  union all ${giftCampaignRows('', "'gift'")}
+  union all ${giftAdsetRows('-', "coalesce(c.funnel, 'store')")}
+  union all ${giftAdsetRows('', "'gift'")}
 ) seg_src`;
 
 type Raw = Record<string, unknown>;
@@ -96,8 +116,8 @@ export function previousWindow(start: string, end: string): { start: string; end
  * là chiến dịch Engagement vốn không nhằm ra tin nhắn. Con số đó sai nghĩa, không sai số học.
  */
 async function efficiency(sql: Sql, start: string, end: string) {
-  const seg = sql.unsafe(SEGMENT_SQL);
-  const gift = sql.unsafe(GIFT_ADSET);
+  const seg = sql.unsafe(CAMPAIGN_SEGMENT_SQL('d'));
+  const gift = sql.unsafe(GIFT_ADSET('a', 'd'));
   /* Adset Quà Tết: trừ khỏi mảng gốc của chiến dịch, cộng sang QUA_TET — cùng chiến dịch, cùng mục tiêu. */
   return sql<Raw[]>`
     with b as (
@@ -110,12 +130,12 @@ async function efficiency(sql: Sql, start: string, end: string) {
       select ${seg}, a.campaign_id, d.objective, -a.spend, -a.messaging_conversations, -a.leads
         from ads_adset_daily a
         join dim_ads_campaign d on d.platform = a.platform and d.campaign_id = a.campaign_id
-       where a.platform = 'meta' and a.${gift} and a.stat_date between ${start}::date and ${end}::date
+       where a.platform = 'meta' and ${gift} and a.stat_date between ${start}::date and ${end}::date
       union all
       select 'QUA_TET', a.campaign_id, d.objective, a.spend, a.messaging_conversations, a.leads
         from ads_adset_daily a
         join dim_ads_campaign d on d.platform = a.platform and d.campaign_id = a.campaign_id
-       where a.platform = 'meta' and a.${gift} and a.stat_date between ${start}::date and ${end}::date
+       where a.platform = 'meta' and ${gift} and a.stat_date between ${start}::date and ${end}::date
     ), c as (
       select segment, campaign_id, objective,
              sum(spend) as spend, sum(messages) as messages, sum(leads) as leads
@@ -136,8 +156,8 @@ async function efficiency(sql: Sql, start: string, end: string) {
  * tương tác / like của adset Quà Tết chia theo TỶ LỆ CHI trong ngày (chiến dịch chạy toàn Quà Tết → đúng 100%).
  */
 async function segmentCampaigns(sql: Sql, start: string, end: string) {
-  const seg = sql.unsafe(SEGMENT_SQL);
-  const gift = sql.unsafe(GIFT_ADSET);
+  const seg = sql.unsafe(CAMPAIGN_SEGMENT_SQL('d'));
+  const gift = sql.unsafe(GIFT_ADSET('a', 'd'));
   return sql<Raw[]>`
     with f as (
       select f.stat_date, f.campaign_id, f.spend, f.impressions, f.link_clicks,
@@ -151,10 +171,11 @@ async function segmentCampaigns(sql: Sql, start: string, end: string) {
         ) x on true
        where f.platform = 'meta' and f.stat_date between ${start}::date and ${end}::date
     ), g as (
-      select stat_date, campaign_id, sum(spend) as spend, sum(impressions) as impressions,
-             sum(link_clicks) as link_clicks, sum(messaging_conversations) as messages, sum(leads) as leads
-        from ads_adset_daily
-       where platform = 'meta' and ${gift} and stat_date between ${start}::date and ${end}::date
+      select a.stat_date, a.campaign_id, sum(a.spend) as spend, sum(a.impressions) as impressions,
+             sum(a.link_clicks) as link_clicks, sum(a.messaging_conversations) as messages, sum(a.leads) as leads
+        from ads_adset_daily a
+        join dim_ads_campaign d on d.platform = a.platform and d.campaign_id = a.campaign_id
+       where a.platform = 'meta' and ${gift} and a.stat_date between ${start}::date and ${end}::date
        group by 1, 2
     ), j as (
       select f.*, coalesce(g.spend, 0) as g_spend, coalesce(g.impressions, 0) as g_impr,
@@ -168,7 +189,7 @@ async function segmentCampaigns(sql: Sql, start: string, end: string) {
              j.pe * (1 - j.g_share) as pe, j.pl * (1 - j.g_share) as pl
         from j join dim_ads_campaign d on d.platform = 'meta' and d.campaign_id = j.campaign_id
       union all
-      select 'QUA_TET', j.campaign_id, d.campaign_name, d.objective,
+      select 'QUA_TET', j.campaign_id, d.campaign_name || ' · adset Quà Tết', d.objective,
              j.g_spend, j.g_impr, j.g_lc, j.g_msg, j.g_leads, j.pe * j.g_share, j.pl * j.g_share
         from j join dim_ads_campaign d on d.platform = 'meta' and d.campaign_id = j.campaign_id
        where j.g_spend <> 0
@@ -201,7 +222,8 @@ export async function dashboardExtras(sql: Sql, start: string, end: string) {
   const seg = sql.unsafe(SEGMENT_SQL);
   const add = sql.unsafe(ADDITIVE_SQL);
   const src = sql.unsafe(SEGMENT_SRC);
-  const gift = sql.unsafe(GIFT_ADSET);
+  const gift = sql.unsafe(GIFT_ADSET('a', 'd'));
+  const giftCamp = sql.unsafe(GIFT_CAMPAIGN('c'));
 
   const [effCur, effPrev] = await Promise.all([efficiency(sql, start, end), efficiency(sql, prev.start, prev.end)]);
   // Thêm 02/12/2026 — chi theo hình thức chạy (M5). Lỗi ở đây không làm hỏng phần còn lại của màn hình.
@@ -243,13 +265,14 @@ export async function dashboardExtras(sql: Sql, start: string, end: string) {
            and period_start = date_trunc('month', ${end}::date)::date
       ), g as (
         -- Chi adset Quà Tết của từng chiến dịch trong kỳ — chiến dịch chỉ chạy Quà Tết thì xếp mảng QUA_TET.
-        select campaign_id, sum(spend)::float as gift_spend from ads_adset_daily
-         where platform = 'meta' and ${gift} and stat_date between ${start}::date and ${end}::date
+        select a.campaign_id, sum(a.spend)::float as gift_spend from ads_adset_daily a
+          join dim_ads_campaign d on d.platform = a.platform and d.campaign_id = a.campaign_id
+         where a.platform = 'meta' and ${gift} and a.stat_date between ${start}::date and ${end}::date
          group by 1
       )
       select f.*, c.campaign_name, c.brand, c.funnel, c.objective, c.mapping_locked,
              r.reach::float as month_reach, r.frequency::float as month_frequency,
-             coalesce(g.gift_spend, 0) as gift_spend
+             coalesce(g.gift_spend, 0) as gift_spend, coalesce(${giftCamp}, false) as gift_campaign
         from f
         left join dim_ads_campaign c on c.platform = f.platform and c.campaign_id = f.campaign_id
         left join r on r.entity_id = f.campaign_id
@@ -306,7 +329,9 @@ export async function dashboardExtras(sql: Sql, start: string, end: string) {
       campaignName: String(r.campaign_name ?? r.campaign_id),
       brand: String(r.brand ?? 'Không xác định'),
       // Chiến dịch mà ≥ 99,9% chi trong kỳ là adset Quà Tết (vd. `NEC | Engagement` 30/11) → QUA_TET.
-      segment: num(r.gift_spend) > 0 && num(r.gift_spend) >= num(r.spend) * 0.999 ? 'QUA_TET' : segmentOf(r.funnel, r.brand),
+      // Tên chiến dịch chứa "Quà Tết" (02/12/2026) → QUA_TET cả chiến dịch.
+      segment: r.gift_campaign === true || (num(r.gift_spend) > 0 && num(r.gift_spend) >= num(r.spend) * 0.999)
+        ? 'QUA_TET' : segmentOf(r.funnel, r.brand),
       giftSpend: num(r.gift_spend),
       objective: String(r.objective ?? 'Khác'),
       locked: Boolean(r.mapping_locked),

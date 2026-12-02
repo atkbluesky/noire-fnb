@@ -26,7 +26,7 @@ import { formatVND, formatNumber, formatPercent, formatMonthLabel } from '../../
 import type { AdsCampaignRow, AdsDashboardResponse, AdsSegment } from '../../types/ads';
 import {
   ACCENT, NON_DINEIN, PLAN_GRAY, PLATFORM_COLOR, SEGMENTS, SEGMENT_LABEL, SEGMENT_SHORT, STATUS_TEXT,
-  FORMAT_RESULT, acrStatus, acrTarget, addEff, addUp, costDelta, effRatios, formatBreakdown, frequencyStatus,
+  FORMAT_RESULT, QUA_TET_FIRST_DAY, acrStatus, acrTarget, addEff, addUp, costDelta, effRatios, formatBreakdown, frequencyStatus,
   googleMonthly, mediaSpend, monthEnd, monthSegmentSpend, netByMonth, pacingStatus, planToDate, quarterPlan,
   ratios, revenuePartial, segmentColor, volumeDelta, type FormatRow, type PeriodDelta, type PlanLine, type PlanRow, type Status,
 } from './adsModel';
@@ -143,29 +143,20 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
   }, [googleRows, months, prevMonths, seg, googleApi, windowStart, windowEnd, api.previous, cmpApi, cmpStart]);
 
   const hrCur = api.segments.find(s => s.segment === 'HR')?.current.spend ?? 0;
-  const tiecCur = api.segments.find(s => s.segment === 'TIEC')?.current.spend ?? 0;
-  const giftCur = api.segments.find(s => s.segment === 'QUA_TET')?.current.spend ?? 0;
   /** Chi Meta của các mảng không bán bữa ăn tại chỗ (Tiệc + Quà Tết) trong một tháng. */
   const nonDinein = (r: { meta: Record<string, number> }) => NON_DINEIN.reduce((a, s) => a + (r.meta[s] || 0), 0);
 
-  /* Quà Tết tách từ Tiệc (adset "Quà Tết") — ghi chú chi phí. Chỉ tách được khi đã có số cấp adset tới cuối kỳ. */
-  const gift = useMemo(() => {
+  /* Quà Tết CHƯA TÁCH ĐỦ: kỳ có ngày từ khi Quà Tết chạy, nhưng số cấp nhóm quảng cáo chưa phủ tới cuối kỳ
+     → adset Quà Tết nằm trong chiến dịch Booking Tiệc vẫn đang tính ở Booking Tiệc. Báo ngay trong hai bảng theo mảng. */
+  const giftPending = useMemo<string | null>(() => {
+    if (seg !== 'ALL' && seg !== 'QUA_TET') return null;
+    if (windowEnd < QUA_TET_FIRST_DAY || api.adsetSyncedThrough === undefined) return null;
+    const need = api.syncedThrough && api.syncedThrough < windowEnd ? api.syncedThrough : windowEnd;
     const through = api.adsetSyncedThrough;
-    const rows = (api.segmentCampaigns ?? []).filter(r => r.period === 'cur' && r.segment === 'QUA_TET');
-    const sources = api.campaigns.filter(c => c.platform === 'meta' && (c.giftSpend ?? 0) > 0)
-      .map(c => ({ name: c.campaignName, gift: c.giftSpend ?? 0, total: c.spend }))
-      .sort((a, b) => b.gift - a.gift);
-    const messages = rows.reduce((a, r) => a + r.messages, 0);
-    const leads = rows.reduce((a, r) => a + r.leads, 0);
-    return {
-      through,
-      known: through !== undefined,
-      synced: !!through && through >= (api.syncedThrough && api.syncedThrough < windowEnd ? api.syncedThrough : windowEnd),
-      spend: giftCur, messages, leads, sources,
-      /** Chi tiệc TRƯỚC khi tách = Tiệc + Quà Tết. */
-      tiecGross: tiecCur + giftCur,
-    };
-  }, [api, giftCur, tiecCur, windowEnd]);
+    if (through && through >= need) return null;
+    return `Chưa có số nhóm quảng cáo ${through ? `sau ${dmy(through)}` : '(chưa đồng bộ lần nào)'} — adset Quà Tết trong chiến dịch Booking Tiệc `
+      + `vẫn đang tính ở Booking Tiệc. Cấp lại token Meta rồi đồng bộ lại kỳ này.`;
+  }, [api, seg, windowEnd]);
 
   /* ═══ TẦNG 1 ════════════════════════════════════════════════════════════ */
 
@@ -496,7 +487,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
 
   /** Nhóm chiến dịch theo mục đích — đúng ba nhóm prompt yêu cầu. */
   const objectiveGroup = (c: AdsCampaignRow): string =>
-    c.segment === 'TIEC' ? 'Tiệc · Catering'
+    c.segment === 'TIEC' ? 'Booking Tiệc'
       : c.segment === 'QUA_TET' ? 'Quà Tết'
       : c.segment === 'HR' ? 'Tuyển dụng'
         : c.objective === 'Tiếp cận' ? 'Nhận diện & Reach'
@@ -766,21 +757,9 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
         </p>
       </Card>
 
-      {(seg === 'ALL' || seg === 'TIEC' || seg === 'QUA_TET') && (tiecCur > 0 || giftCur > 0) && <GiftNote gift={gift} dark={dark} metaSpend={meta.cur.spend} windowEnd={windowEnd} />}
-
-      {(tiecCur > 0 || giftCur > 0 || hrCur > 0) && seg === 'ALL' && (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {tiecCur > 0 && (
-            <div className="rounded-xl border border-brand-border bg-brand-surface p-3 text-xs text-brand-muted">
-              <b className="text-brand-text">Tiệc · Catering: {vnd(tiecCur)}</b> trong kỳ ({pct(tiecCur / (meta.cur.spend || 1))} chi Meta).
-              {' '}Tính trong ACR toàn hệ thống nhưng doanh thu tương ứng nằm ở M10 — xem ACR ăn tại chỗ để đọc đúng hiệu quả nhà hàng.
-            </div>
-          )}
-          {hrCur > 0 && (
-            <div className="rounded-xl border border-brand-border bg-brand-surface p-3 text-xs text-brand-muted">
-              <b className="text-brand-text">Tuyển dụng: {vnd(hrCur)}</b> trong kỳ — không phải marketing thương hiệu, đã loại khỏi mọi con số ở trên.
-            </div>
-          )}
+      {hrCur > 0 && seg === 'ALL' && (
+        <div className="rounded-xl border border-brand-border bg-brand-surface p-3 text-xs text-brand-muted">
+          <b className="text-brand-text">Tuyển dụng: {vnd(hrCur)}</b> trong kỳ — không phải marketing thương hiệu, đã loại khỏi mọi con số ở trên.
         </div>
       )}
 
@@ -860,7 +839,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
           ) : formatRows.length === 0 ? (
             <Empty text="Không có chi Meta trong kỳ / mảng này" />
           ) : (
-            <FormatTable rows={formatRows} dark={dark} cmpLabel={cmpLabel} />
+            <FormatTable rows={formatRows} dark={dark} cmpLabel={cmpLabel} giftPending={giftPending} />
           )}
         </Card>
         <Card title="Chi phí / tin nhắn theo mảng" description="CPTB chỉ tính chiến dịch mục tiêu Tin nhắn." chip="HIỆU QUẢ">
@@ -887,6 +866,13 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
                     <td className="p-2 text-right">{pct(r.ctrLink, 2)}</td>
                   </tr>
                 ))}
+                {giftPending && !segTable.some(r => r.segment === 'QUA_TET') && (
+                  <tr>
+                    <td className="p-2 font-sans font-bold"><span style={{ color: segmentColor('QUA_TET', dark) }}>●</span> {SEGMENT_SHORT.QUA_TET}</td>
+                    <td className="p-2 font-sans text-[10px] text-status-warning" colSpan={6}>{giftPending}</td>
+                  </tr>
+                )}
+                {giftPending && segTable.some(r => r.segment === 'QUA_TET') && <PendingRow colSpan={7} text={giftPending} />}
               </tbody>
             </table>
           </div>
@@ -898,7 +884,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
         <DataTable columns={campaignCols} data={campaignRows} searchable searchPlaceholder="Tìm chiến dịch..."
           searchKeys={['campaignName', 'group']} pageSize={10} />
         <p className="mt-2 text-[11px] text-brand-faint">
-          Nhóm: <b>Nhận diện & Reach</b> (mục tiêu tiếp cận) · <b>Tin nhắn & Tương tác</b> (combo, món mới, kéo inbox) · <b>Tiệc · Catering</b>.
+          Nhóm: <b>Nhận diện & Reach</b> (mục tiêu tiếp cận) · <b>Tin nhắn & Tương tác</b> (combo, món mới, kéo inbox) · <b>Booking Tiệc</b> · <b>Quà Tết</b>.
           Tần suất ≥ 3,5 cam, ≥ 4 đỏ.
         </p>
       </Card>
@@ -1008,8 +994,9 @@ const MonthSegTable: React.FC<{
 );
 
 /** Bảng mảng × hình thức chạy: chi · tỷ trọng trong mảng · kết quả chính · chi phí / kết quả. */
-const FormatTable: React.FC<{ rows: FormatRow[]; dark: boolean; cmpLabel: string }> = ({ rows, dark, cmpLabel }) => {
+const FormatTable: React.FC<{ rows: FormatRow[]; dark: boolean; cmpLabel: string; giftPending?: string | null }> = ({ rows, dark, cmpLabel, giftPending }) => {
   const segs = [...new Set(rows.map(r => r.segment))];
+  if (giftPending && !segs.includes('QUA_TET')) segs.push('QUA_TET');
   return (
     <div className="overflow-x-auto rounded-lg border border-brand-border">
       <table className="w-full border-collapse text-left text-[11px]">
@@ -1030,7 +1017,7 @@ const FormatTable: React.FC<{ rows: FormatRow[]; dark: boolean; cmpLabel: string
                   <td className="p-2 font-sans font-extrabold text-brand-text" colSpan={2}>
                     <span style={{ color: segmentColor(sg, dark) }}>●</span> {SEGMENT_LABEL[sg]}
                   </td>
-                  <td className="p-2 text-right font-bold text-brand-goldLight" colSpan={4}>{formatVND(total)}</td>
+                  <td className="p-2 text-right font-bold text-brand-goldLight" colSpan={4}>{rs.length ? formatVND(total) : <span className="font-sans text-[10px] font-normal text-brand-faint">chưa tách</span>}</td>
                 </tr>
                 {rs.map(r => {
                   const def = FORMAT_RESULT[r.format];
@@ -1061,6 +1048,7 @@ const FormatTable: React.FC<{ rows: FormatRow[]; dark: boolean; cmpLabel: string
                     </tr>
                   );
                 })}
+                {sg === 'QUA_TET' && giftPending && <PendingRow colSpan={6} text={giftPending} />}
               </React.Fragment>
             );
           })}
@@ -1070,36 +1058,9 @@ const FormatTable: React.FC<{ rows: FormatRow[]; dark: boolean; cmpLabel: string
   );
 };
 
-/** Ghi chú chi phí Quà Tết tách từ Tiệc (adset "Quà Tết" trong chiến dịch NEC). */
-const GiftNote: React.FC<{
-  gift: { known: boolean; through: string | null | undefined; synced: boolean; spend: number; messages: number; leads: number;
-    sources: Array<{ name: string; gift: number; total: number }>; tiecGross: number };
-  dark: boolean; metaSpend: number; windowEnd: string;
-}> = ({ gift, dark, metaSpend, windowEnd }) => (
-  <div className="rounded-xl border border-brand-border bg-brand-surface p-3 text-xs text-brand-muted">
-    <div className="flex flex-wrap items-baseline gap-x-2">
-      <b className="text-brand-text"><span style={{ color: segmentColor('QUA_TET', dark) }}>●</span> Quà Tết · tách từ Tiệc: {vnd(gift.spend)}</b>
-      {gift.spend > 0 && <span>= {pct(gift.tiecGross ? gift.spend / gift.tiecGross : null)} chi Tiệc gốc {vnd(gift.tiecGross)} · {pct(metaSpend ? gift.spend / metaSpend : null)} chi Meta</span>}
-    </div>
-    {!gift.known ? (
-      <p className="mt-1 text-status-warning">API chưa trả ngày đồng bộ cấp adset — không xác nhận được Quà Tết đã tách hay chưa.</p>
-    ) : !gift.synced ? (
-      <p className="mt-1 text-status-warning">
-        Chưa có số cấp adset {gift.through ? `sau ${dmy(gift.through)}` : '(chưa đồng bộ lần nào)'} — phần Quà Tết trong kỳ tới {dmy(windowEnd)} <b>vẫn đang nằm trong Tiệc</b>.
-        {' '}Cần cấp lại token Meta rồi đồng bộ lại kỳ này (M5_1 §9.11).
-      </p>
-    ) : null}
-    {gift.spend > 0 && (
-      <ul className="mt-1 list-inside list-disc space-y-0.5">
-        {gift.sources.map(s => (
-          <li key={s.name}><span className="text-brand-text">{s.name}</span>: {vnd(s.gift)} Quà Tết / {vnd(s.total)} cả chiến dịch</li>
-        ))}
-        <li>Kết quả: {formatNumber(gift.messages)} tin nhắn{gift.messages ? ` · ${vnd(gift.spend / gift.messages)} / tin nhắn` : ''} · {formatNumber(gift.leads)} lead</li>
-      </ul>
-    )}
-    <p className="mt-1 text-[11px] text-brand-faint">
-      {gift.synced ? 'Chi Tiệc ở mọi khung M5 đã TRỪ phần này.' : 'Khi có số adset, chi Tiệc ở mọi khung M5 sẽ tự trừ phần này.'} Như Tiệc: tính trong ACR toàn hệ thống, loại khỏi ACR ăn tại chỗ; ngoài kế hoạch ngân sách quý.
-      M4 / M10 vẫn đọc chi tiệc gốc (chưa tách).
-    </p>
-  </div>
+/** Dòng báo trong bảng theo mảng: Quà Tết chưa tách đủ (thiếu số cấp nhóm quảng cáo). */
+const PendingRow: React.FC<{ colSpan: number; text: string }> = ({ colSpan, text }) => (
+  <tr className="border-t border-brand-border/40">
+    <td className="p-2 pl-5 font-sans text-[10px] text-status-warning" colSpan={colSpan}>{text}</td>
+  </tr>
 );
