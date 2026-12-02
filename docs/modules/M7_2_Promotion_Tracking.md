@@ -545,7 +545,7 @@ coi là kết thúc sớm — chỉ đổi cột Vận hành, vì các chương 
 | **Hàng KPI** | Doanh thu CTKM · Hoá đơn · Guest · AOV · DT tăng thêm · Lãi thực thêm (ROI gộp, chi phí). Tổng chỉ cộng CT **đã chốt** — CT đang chạy là số tạm |
 | **Chip trạng thái** | *(03/11/2026: hàng 1 = **Quý** + **Vận hành** gộp chung, hàng 2 = **Kết quả**; bỏ dòng chú thích "số POS tới…")* Hai nhóm: **Vận hành** (Đang chạy · Đã kết thúc — `ENDED_POS` hiển thị "Đã kết thúc" (view cắt đuôi "· suy từ POS", chip lọc gộp chung với `ENDED`); kèm "số POS tới dd/mm") và **Kết quả** (`$campaign.labels`). Hai bộ lọc chồng được |
 | **Scorecard** | *(03/11/2026: bỏ dòng mô tả dưới tiêu đề)* Tên · kỳ · **Vận hành** (dòng dưới: HĐ cuối / ngày kết thúc — `ENDED_POS` chỉ ghi "HĐ cuối dd/mm", bỏ "· chưa khai ngày KT") · **Kết quả** (đang chạy: TẠM TÍNH + "tạm: … · % target") · 3 trục phân loại · **Lift + mức hoà vốn** · chi phí · lãi thực thêm/ROI · % đạt target cho Tăng thêm · Net · TC · AOV/TA |
-| **Chi tiết 1 CT** | Giả thuyết · kỳ nền · đối chứng + hệ số mùa vụ · cảnh báo (chồng kỳ, store mới, tăng nhờ đòn bẩy khác giả thuyết, target nộp muộn) · bảng Target/Kỳ vọng/Thực tế · bóc chi phí · biểu đồ trước/trong/sau (vùng tô = kỳ chạy) · **waterfall Kỳ vọng → ΔTC → Δnhóm → ΔTA → tương tác → Thực tế** |
+| **Chi tiết 1 CT** | *(02/12/2026: gỡ khung cảnh báo vàng `reason` / `lever_note` / `overlap` / `ramp_warning`; bảng `PromoScoreTable` dùng prop tuỳ chọn `compact` để cột Target · Thực tế · % đạt gọn vừa khung, không kéo ngang)* Nội dung · giả thuyết · kỳ nền · đối chứng + hệ số mùa vụ · bảng Target · Thực tế — hoá đơn gắn CTKM (`PromoScoreTable`) · cảnh báo target nộp muộn · biểu đồ trước/trong/sau (vùng tô = kỳ chạy) · **waterfall Kỳ vọng → ΔTC → Δnhóm → ΔTA → tương tác → Thực tế** |
 | **Chi phí × ROI** | Ma trận 4 phần tư: x chi phí ưu đãi · y ROI (lần) · size DT tăng thêm · đường hoà vốn (ROI = 0) · nét liền = Pre-Analysis có đối chứng · nét đứt = Ước lượng · cảnh báo mẫu nhỏ (&lt; 5 bills) |
 | **Lịch cửa sổ marketing** | Tháng × brand, số CT thương mại; cảnh báo khoảng trống > 14 ngày |
 
@@ -553,6 +553,7 @@ coi là kết thúc sớm — chỉ đổi cột Vận hành, vì các chương 
 Thành Chương Trình. Dữ liệu vẫn build trong `campaign.json` (`issues`, `unmapped`, `label`/`reason`) — **Việc Cần Khai Báo**
 (`campaign.issues`) xuất riêng ra Excel `bao_cao/M7_2/M7.2_Viec_can_khai_bao_<kỳ>.xlsx` gửi người khai báo cập nhật
 `Campaign_Tracking_2026.xlsx`, không hiện trên dashboard.
+*(02/12/2026)* Gỡ thêm khung cảnh báo màu vàng (`reason` · `lever_note` · `overlap` · `ramp_warning`) ở khối **Chi Tiết** M7.2 (dữ liệu vẫn giữ trong `campaign.json`); thêm prop tuỳ chọn `compact?: boolean` (mặc định `false` để M7.1 không đổi) cho `PromoScoreTable.tsx` và bật `compact` ở M7.2 để 3 cột Target · Thực tế · `% đạt` hiển thị gọn không cần kéo ngang.
 
 **Tăng/giảm** *(chuẩn hoá 02/10/2026 theo `AGENTS.md` QT2)*: thẻ Doanh thu CTKM · Hoá đơn · Guest là **tỷ trọng** so brand
 (QT2.6) nên không gắn icon tăng/giảm nữa (trước đây luôn ↗ xanh). Thẻ AOV · DT tăng thêm và cột AOV · DT tăng thêm của

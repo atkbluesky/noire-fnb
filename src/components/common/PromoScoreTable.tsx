@@ -25,7 +25,7 @@ const tone = (dir: MetricRow['dir'], p: number | null): string => {
   return p >= 1 ? 'text-status-ok' : p >= 0.8 ? 'text-status-warning' : 'text-status-bad';
 };
 
-export const PromoScoreTable: React.FC<{ c: Campaign }> = ({ c }) => {
+export const PromoScoreTable: React.FC<{ c: Campaign; compact?: boolean }> = ({ c, compact = false }) => {
   const M = CAMPAIGN.taxonomy.metrics;
   const u = c.u;
   if (!u) {
@@ -72,13 +72,13 @@ export const PromoScoreTable: React.FC<{ c: Campaign }> = ({ c }) => {
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] text-[11px]">
+        <table className={compact ? 'w-full text-[11px]' : 'w-full min-w-[560px] text-[11px]'}>
           <thead>
             <tr className="text-brand-muted">
-              <th className="text-left font-semibold">Chỉ số</th>
-              <th className="text-right font-semibold">Target</th>
-              <th className="text-right font-semibold">Thực tế</th>
-              <th className="text-right font-semibold" title="Thực tế ÷ Target. Chi phí: dùng ÷ ngân sách (≤ 100% là tốt)">% đạt</th>
+              <th className={`text-left font-semibold ${compact ? 'pr-2 pb-1' : ''}`}>Chỉ số</th>
+              <th className={`text-right font-semibold ${compact ? 'w-px whitespace-nowrap pl-2 pb-1' : ''}`}>Target</th>
+              <th className={`text-right font-semibold ${compact ? 'w-px whitespace-nowrap pl-2 pb-1' : ''}`}>Thực tế</th>
+              <th className={`text-right font-semibold ${compact ? 'w-px whitespace-nowrap pl-2 pb-1' : ''}`} title="Thực tế ÷ Target. Chi phí: dùng ÷ ngân sách (≤ 100% là tốt)">% đạt</th>
             </tr>
           </thead>
           <tbody className="font-mono">
@@ -87,7 +87,7 @@ export const PromoScoreTable: React.FC<{ c: Campaign }> = ({ c }) => {
                 <tr className="border-t border-brand-border/70">
                   <td colSpan={4} className="pt-2 pb-0.5 font-sans">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-brand-gold">{g.label}</span>
-                    <span className="ml-2 text-[10px] font-normal normal-case text-brand-faint">{g.note}</span>
+                    <span className={compact ? 'mt-0.5 block text-[10px] font-normal normal-case leading-snug text-brand-faint' : 'ml-2 text-[10px] font-normal normal-case text-brand-faint'}>{g.note}</span>
                   </td>
                 </tr>
                 {M.rows.filter(r => r.group === g.code && !r.hide).map(row => {
@@ -99,10 +99,10 @@ export const PromoScoreTable: React.FC<{ c: Campaign }> = ({ c }) => {
                   const memo = row.dir === 'memo';
                   return (
                     <tr key={row.code} className={`border-t border-brand-border/40 ${memo ? 'italic text-brand-muted' : ''}`}>
-                      <td className={`py-1 font-sans ${row.bold ? 'font-bold' : ''}`} title={row.formula}>{row.label}</td>
-                      <td className="text-right">{cell(row, r, 't')}</td>
-                      <td className={`text-right ${row.bold ? 'font-bold' : ''}`}>{cell(row, r, 'a')}</td>
-                      <td className="text-right">{pctCell(row, r)}</td>
+                      <td className={`py-1 font-sans ${compact ? 'pr-2 leading-tight' : ''} ${row.bold ? 'font-bold' : ''}`} title={row.formula}>{row.label}</td>
+                      <td className={`text-right ${compact ? 'whitespace-nowrap pl-2 tabular-nums' : ''}`}>{cell(row, r, 't')}</td>
+                      <td className={`text-right ${compact ? 'whitespace-nowrap pl-2 tabular-nums' : ''} ${row.bold ? 'font-bold' : ''}`}>{cell(row, r, 'a')}</td>
+                      <td className={`text-right ${compact ? 'whitespace-nowrap pl-2 tabular-nums' : ''}`}>{pctCell(row, r)}</td>
                     </tr>
                   );
                 })}

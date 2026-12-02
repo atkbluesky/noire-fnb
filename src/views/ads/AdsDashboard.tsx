@@ -681,7 +681,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
           <EChartWrapper option={optSpendMonth} height={270} />
           <MonthSegTable monthly={monthly} segs={seg === 'ALL' ? activeSegs : [seg]} dark={dark} highlight={months} />
         </Card>
-        <Card title="Tỷ trọng kênh trong kỳ" description="Meta và Google chia nhau ngân sách thế nào?" chip="PHÂN BỔ">
+        <Card title="Tỷ trọng kênh trong kỳ" chip="PHÂN BỔ">
           {blended.spend > 0 ? <EChartWrapper option={optShare} height={250} /> : <Empty text="Không có chi tiêu trong kỳ" />}
           <p className="mt-1 text-[11px] text-brand-faint">{googleApi ? `Google Ads API · đã đồng bộ tới ${googleApi.syncedThrough ? dmy(googleApi.syncedThrough) : '—'}.` : 'Google đang dùng Excel dự phòng; kỳ không có dữ liệu không đồng nghĩa không chạy.'}</p>
         </Card>
@@ -711,12 +711,11 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
       </div>
 
       <Card title={`Giải ngân ${pacing.label} · kế hoạch lũy kế so với thực chi`}
-        description={`Từ đầu ${pacing.label} tới ${dmy(windowEnd)} (cuối kỳ đang xem) — tiền có nằm im so với phần kế hoạch đã tới hạn? Ngưỡng lành mạnh 95–105%.`}
         chip={pacing.label} hero>
         {pacing.rows.length === 0 ? (
           <Empty text={`Chưa có file ngân sách ${pacing.label} — không tính được giải ngân.`} />
         ) : (
-        <div className="overflow-x-auto rounded-lg border border-brand-border">
+        <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-brand-border bg-brand-surface text-[10px] font-bold uppercase tracking-wider text-brand-muted">
@@ -749,12 +748,6 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
           </table>
         </div>
         )}
-        <p className="mt-2 text-[11px] text-brand-faint">
-          {pacing.source === 'q4'
-            ? <>Kế hoạch = hạng mục <i>Digital Ads</i> file phân bổ Q4 (cùng nguồn M4): Meta Promo + Google = ăn tại chỗ, Booking Tiệc = tiệc.</>
-            : <>Kế hoạch = dòng <i>Brand MKT</i> (ăn tại chỗ) + <i>Extra Budget – Chạy Tiệc</i>; ngân sách CRM thuộc M8.</>}
-          {' '}Tháng dở dang chia kế hoạch đều theo ngày; mỗi kênh so tới ngày <b>nó có số</b>.
-        </p>
       </Card>
 
       {hrCur > 0 && seg === 'ALL' && (
@@ -797,7 +790,6 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2" title={`Chi Meta và kết quả theo ${buckets.weekly ? 'tuần' : 'ngày'}`}
-          description="Tiền đổ vào ngày nào, và ngày đó có ra hội thoại không? Hai biểu đồ chung trục thời gian — không dùng trục kép."
           chip="XU HƯỚNG">
           <EChartWrapper option={optDailySpend} height={200} />
           <EChartWrapper option={optDailyResult} height={170} />
@@ -879,7 +871,7 @@ export const AdsDashboard: React.FC<Props> = ({ api, months, prevMonths, windowS
         </Card>
       </div>
 
-      <Card title="Chiến dịch Meta trong kỳ" description="Chiến dịch nào ăn tiền mà không ra hội thoại, chiến dịch nào tệp đã nóng? Tần suất tính trên cả tháng cuối kỳ."
+      <Card title="Chiến dịch Meta trong kỳ"
         chip={`${campaignRows.length} CHIẾN DỊCH`}>
         <DataTable columns={campaignCols} data={campaignRows} searchable searchPlaceholder="Tìm chiến dịch..."
           searchKeys={['campaignName', 'group']} pageSize={10} />
