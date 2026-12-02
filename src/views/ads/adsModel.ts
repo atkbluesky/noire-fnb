@@ -22,11 +22,15 @@ export const SEGMENTS: AdsSegment[] = ['NCB', 'NDC', 'NJFB', 'TIEC', 'QUA_TET'];
 /** Mảng KHÔNG bán bữa ăn tại chỗ — đứng ngoài ACR ăn tại chỗ, không có trong kế hoạch "ăn tại chỗ". */
 export const NON_DINEIN: AdsSegment[] = ['TIEC', 'QUA_TET'];
 
+/** Ngày Quà Tết bắt đầu chạy (adset `NEC | Messages | Quà Tết | Image | 17.11.2026`). Kỳ kết thúc trước ngày này
+ *  không cần số cấp adset — chỉ dùng để quyết định có báo "Quà Tết chưa tách" hay không, không đụng vào số. */
+export const QUA_TET_FIRST_DAY = '2026-11-17';
+
 export const SEGMENT_LABEL: Record<AdsSegment, string> = {
   NCB: 'NCB · Café & Bistro',
   NDC: 'NDC · Dining & Café',
   NJFB: 'NJFB · Japanese Fusion',
-  TIEC: 'Tiệc · NEC',
+  TIEC: 'Booking Tiệc · NEC',
   QUA_TET: 'Quà Tết',
   HR: 'Tuyển dụng',
   KHAC: 'Chưa gán',
