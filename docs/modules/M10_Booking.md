@@ -265,6 +265,44 @@ Lỗi sổ Sales — báo nguồn sửa (mới phát hiện lần này):
   278 lead trống `Event Type` · Outlet `NOIRE` ×4 · `NOIRE JFB` ×1 chưa khai ở `dim_store.aliases` · `LEAD-0218` dòng rác ·
   ngày nhận gõ đảo của `261008-0374`, `261009-0426`, `LEAD-0519`, `261104-0561` (loader tự sửa như §6e).
 
+## 6g. Làm mới sổ T11 + T12/2026 (08/12/2026)
+
+**Sổ Sales** `NOIRE Booking Tiec Sales T11.2026.xlsx` (bản 07/12, thay `NOIRE_Booking_Tiec tháng 11.2026 .xlsx`) — 733 lead (111 đặt bàn nhỏ tách riêng).
+Chỉ dựng lại phần `booking` (`python tools/build_month.py <2025-10 … 2026-12> --parts=booking`). Chốt QA giữ **16/18** (#8, #10 đỏ từ trước); tsc sạch.
+
+**Tháng diễn ra tiệc (mặc định), tiệc & sự kiện, tất cả brand:**
+
+| Tháng | Mọi nguồn | MKT |
+|---|---|---|
+| T11/2026 | 62 lead · 19 chốt · 5 theo · 38 mất · **731,6 tr** | 36 lead · **1 chốt** · 54,5 tr (trước: 37 lead · 2 chốt · 65,1 tr) |
+| T12/2026 | 72 lead · 16 chốt · 29 theo · 27 mất · **296,7 tr** (trước: 59 lead · 14 chốt · 240,0 tr) | 60 lead · 6 chốt · 122,6 tr (trước: 48 lead · 5 chốt · 86,4 tr) |
+| T1/2027 | 68 lead · 2 chốt · 45 theo · 21 mất · 104,0 tr | 67 lead · 1 chốt · 100,0 tr |
+
+T11 MKT: CPL 527 k · 19,0 tr/tiệc · ROAS 2,9× (chi phí ads 18,99 tr, 215 hội thoại).
+Tiệc rời khỏi "MKT chốt T11" là NOIRE ET 40 khách, 10,6 tr — sổ mới không còn ghi tiệc này là MKT chốt
+(`261022-0535` cùng quy mô và số tiền đang ghi `Source = Sales`).
+
+**Tháng nhận lead:**
+
+| Tháng | Mọi nguồn | MKT |
+|---|---|---|
+| T10/2026 | 79 lead · 20 chốt · 488,1 tr (trước: 491,6 tr) | 56 lead · 3 chốt · 66,2 tr (trước: 57 · 4 · 76,8 tr) |
+| T11/2026 | 120 lead · 20 chốt · 39 theo · 61 mất · 550,9 tr (trước: 46 theo · 54 mất) | 101 lead · 4 chốt · 158,3 tr |
+| T12/2026 (tới 07/12) | 47 lead · 5 chốt · 104,3 tr | 44 lead · 3 chốt · 64,2 tr |
+
+**Sheet `Dashboard Booking` của sổ lại vỡ công thức `#REF!`** (sheet `Validation` từ dòng 631, kèm lệch dòng) — chỉ dùng được số chốt / doanh thu T11
+(19 chốt · 731,6 tr · MKT 1 chốt · 54,5 tr, khớp loader). Số lead T11 (61 so với 62) và toàn bộ T12 (36 lead · 8 chốt so với 72 · 16) trên sheet đó **thiếu**.
+
+**Chi phí ads T12 — vẫn chưa có:** Postgres M5.1 mới đồng bộ tới 30/11 (`build-booking-ads.mjs 2026-12` ra 0 chiến dịch, không ghi mục rỗng).
+
+Báo nguồn (Sales) sửa:
+
+- Công thức `Validation` `#REF!` (ở trên).
+- 12 dòng cuối bảng (nhận 04–07/12) trống `Lead ID`.
+- 31 lead Confirmed chưa nhập Closed Revenue.
+- `260830-0522` Expected 900 tr cho tiệc 10 khách; `261119-0628` ngày sự kiện trước ngày nhận.
+- Outlet `NOIRE`, `NOIRE JFB` chưa khai ở `dim_store.aliases`.
+
 ## 7. Còn thiếu
 
 | Thiếu | Hệ quả | Cách lấp |

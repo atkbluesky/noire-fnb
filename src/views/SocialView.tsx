@@ -4,7 +4,6 @@ import {
   Music2,
   Users,
   TrendingUp,
-  Info,
   MessageSquare,
   MousePointerClick,
   Eye,
@@ -20,7 +19,6 @@ import { useFilters } from '../context/FilterContext';
 import { MKT_DATA, HUB_DATA, PLATFORM_LABELS, PLATFORM_COLORS, BRAND_COLORS } from '../data';
 import { MetricCard } from '../components/common/MetricCard';
 import { Card } from '../components/common/Card';
-import { StatusBadge } from '../components/common/StatusBadge';
 import { DataTable, Column } from '../components/common/DataTable';
 import { EChartWrapper } from '../components/charts/EChartWrapper';
 import { formatVND, formatNumber, formatPercent, formatMonthLabel } from '../utils/formatters';
@@ -772,7 +770,7 @@ export const SocialView: React.FC = () => {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="text-2xl font-extrabold text-brand-text font-display">
-            M6 · Social Media (4 Fanpages &amp; 1 TikTok)
+            M6 · Social Media
           </h2>
         </div>
 
@@ -811,21 +809,6 @@ export const SocialView: React.FC = () => {
             <Music2 className="h-3.5 w-3.5" />
             TikTok (1 Kênh)
           </button>
-        </div>
-      </div>
-
-      {/* Thông tin quy ước đo lường */}
-      <div className="rounded-xl border border-brand-border bg-brand-surface/80 p-3.5 text-xs text-brand-muted flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-2">
-          <Info className="h-4 w-4 text-brand-gold flex-shrink-0" />
-          <span>
-            <b className="text-brand-text font-semibold">Quy chuẩn đo lường tách bạch:</b> Facebook đếm <b className="text-brand-text">tài khoản tiếp cận (Reach)</b>, còn TikTok đếm <b className="text-brand-text">lượt xem video (Views)</b>. Hệ thống không cộng chéo nhằm giữ vững tính trung thực của dữ liệu.
-          </span>
-        </div>
-        <div className="flex items-center gap-3 text-[11px] font-mono">
-          <span className="text-brand-gold">● Facebook: 4 Page</span>
-          <span className="text-[#82846C]">● TikTok: 1 Kênh</span>
-          <span className="text-status-ok font-bold">QA 12 &amp; 13: ĐẠT</span>
         </div>
       </div>
 
@@ -1103,30 +1086,6 @@ export const SocialView: React.FC = () => {
           </div>
         </div>
       </Card>
-
-      {/* Chốt kiểm định QA của khối Social */}
-      {(MKT_DATA.qa || []).filter(q => q.no === 12 || q.no === 13).length > 0 && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {(MKT_DATA.qa || []).filter(q => q.no === 12 || q.no === 13).map(q => (
-            <div
-              key={q.no}
-              className={`rounded-xl border p-3.5 text-xs ${
-                q.ok
-                  ? 'border-status-ok/30 bg-status-okBg/20'
-                  : 'border-status-bad/40 bg-status-badBg/20'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-brand-text">
-                  Chốt QA {q.no} · {q.name}
-                </span>
-                <StatusBadge label={q.ok ? 'ĐẠT 100%' : 'CHƯA ĐẠT'} variant={q.ok ? 'ok' : 'bad'} />
-              </div>
-              <p className="mt-1.5 text-brand-muted leading-relaxed">{q.detail}</p>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 };

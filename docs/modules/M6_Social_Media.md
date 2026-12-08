@@ -138,7 +138,7 @@ thành **một khung riêng cho mỗi nền tảng**, cố ý không dùng chung
 | Top nội dung | Bài/video xếp theo tiếp cận, kèm ER và thời lượng xem | `social.post` |
 | Định dạng nào ăn | ER theo định dạng, xếp giảm dần | `social.format` |
 | Đối chiếu doanh thu | Người theo dõi tăng vs Net Sales trên cùng trục thời gian | `HUB_DATA.store_month` |
-| Chốt QA | #12 · #13 hiện ngay trên màn | `MKT_DATA.qa` |
+| *(Đã gỡ 02/12/2026)* | Bỏ hậu tố `(4 Fanpages & 1 TikTok)` ở tiêu đề M6, gỡ băng *Quy chuẩn đo lường tách bạch* và 2 khung **Chốt QA #12 · #13** khỏi màn hình M6 *(chốt QA #12 · #13 vẫn chạy trong `build-data.mjs` và hiển thị ở D1)* | `SocialView.tsx` |
 
 **Bảng Tổng Hợp Chi Tiết 5 Kênh — chạy theo kỳ (sửa 01/12/2026).** Trước đây bảng đọc `social.page` = tổng **mọi tháng đã nạp**
 (T7–T11) và chỉ lọc brand → chọn kỳ nào số cũng y nguyên, lệch với các biểu đồ phía trên. Nay `SocialView.tsx` gộp `social.month`
@@ -187,7 +187,7 @@ Chốt 13 là chốt đáng giá nhất của module. Một bảng làm tay hầ
 kiểu dán lệch một cột, và hai phép thử này bắt được gần hết các trường hợp đó
 mà không cần đối chiếu nguồn ngoài.
 
-Cả hai **không phải chốt gác cổng** — sai thì vẫn build, hiện đỏ ở D1 và ngay trên M6.
+Cả hai **không phải chốt gác cổng** — sai thì vẫn build và hiện đỏ ở D1 *(khung QA #12 · #13 đã gỡ khỏi giao diện M6 ngày 02/12/2026)*.
 
 ---
 
