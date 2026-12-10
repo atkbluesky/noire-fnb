@@ -220,7 +220,8 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
 ];
 
 /**
- * A1 · Menu theo quyền: khách chỉ thấy Khối I (PUBLIC_VIEWS); người có quyền `mkt` thấy đủ.
+ * A1 · Menu theo quyền: tài khoản không có `mkt` chỉ thấy Khối I (PUBLIC_VIEWS); có `mkt` thấy đủ.
+ * (Khách chưa đăng nhập không tới được Sidebar — App.tsx · HubGate để màn hình trống.)
  * Sidebar, ⌘K và TopHeader đều đọc qua hàm này — không để lộ tên màn Marketing cho khách.
  */
 export function visibleNavGroups(canMkt: boolean): NavGroup[] {

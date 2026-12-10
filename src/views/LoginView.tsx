@@ -5,11 +5,9 @@
 import React, { useState } from 'react';
 import { LogIn } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useFilters } from '../context/FilterContext';
 
 export const LoginView: React.FC = () => {
   const { user, login } = useAuth();
-  const { setActiveView } = useFilters();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +20,9 @@ export const LoginView: React.FC = () => {
     const err = await login(email.trim(), password);
     setBusy(false);
     if (err) setError(err);
-    else setActiveView('m0');
+    // Không dùng useFilters: khi khách đăng nhập, FilterProvider chưa tồn tại (App.tsx · HubGate chỉ
+    // dựng nó sau khi tải xong Khối I). Đổi hash là đủ — FilterContext đọc hash lúc khởi tạo / hashchange.
+    else window.location.hash = 'm0';
   };
 
   return (
