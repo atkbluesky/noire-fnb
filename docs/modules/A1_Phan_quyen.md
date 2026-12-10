@@ -6,23 +6,32 @@
 
 | Người xem | Khối I (M0–M3) | Khối II (M4–M11) + Khối III (R1) + D1/D2 | Trang A1 |
 |---|---|---|---|
-| Khách (chưa đăng nhập) | ✅ | ❌ — menu, ⌘K, tiêu đề, bộ đếm QA đều không nhắc tới; gõ `#m5`, `#r1`, `#a1`… thì bị đưa về `#m0` | ❌ |
+| Khách (chưa đăng nhập) | ❌ | ❌ | ❌ |
+| Email không có quyền `mkt` | ✅ | ❌ — menu, ⌘K, tiêu đề, bộ đếm QA đều không nhắc tới; gõ `#m5`, `#r1`, `#a1`… thì bị đưa về `#m0` | ❌ |
 | Email được cấp quyền `mkt` | ✅ | ✅ | ❌ |
 | Owner (`HUB_OWNER_EMAILS`) | ✅ | ✅ | ✅ |
 
-Quyền hiện có **1 mức**: `mkt` = Khối II + III. Cột `hub_user.modules` (mảng) để dành cho việc chia theo cổng sau này.
+**Từ 12/2026 Khối I cũng khoá.** Khách chưa đăng nhập mở Hub chỉ thấy **màn hình trống** — không menu, không số,
+không nhắc tới màn nào (`App.tsx` · `HubGate`). Riêng `#login` hiện form đăng nhập: gửi link `…/#login` cho người được cấp tài khoản.
+
+Quyền hiện có **1 mức**: `mkt` = Khối II + III. Khối I chỉ cần đăng nhập (mọi tài khoản). Cột `hub_user.modules` (mảng) để dành cho việc chia theo cổng sau này.
 
 ## 2. Dữ liệu được khoá thật, không chỉ ẩn menu
 
 Trước A1, `data_mkt.json`, `campaign.json`, `reservation.json` và `budget_q4.json` được `import` tĩnh nên nằm trong file JS công khai.
 `data.json` cũng chứa ké các trường Marketing. Nay:
 
-- **Không import tĩnh.** Plugin `noire-hub-private` trong `vite.config.ts` báo **lỗi build** nếu frontend import một trong 4 file trên.
+- **Không import tĩnh.** Plugin `noire-hub-private` trong `vite.config.ts` báo **lỗi build** nếu frontend import một file trong
+  `PRIVATE_DATA_FILES` (4 file trên + từ 12/2026 thêm `data.json`, `daily.json`, `product.json`, `capacity.json`).
   Plugin này cũng gỡ các trường `PRIVATE_HUB_KEYS` (`api/hub/_data.ts`: `nature_meta, nature, promo_month, campaigns, booking*`)
   khỏi `data.json` khi đóng bundle. File trên đĩa vẫn giữ đủ trường cho script, QA và API.
 - **Nạp sau đăng nhập.** `src/data/private.ts` gọi `/api/hub/data?part=core|campaign`, server chỉ trả khi phiên có quyền `mkt`.
   Dữ liệu được đổ vào đúng các object cũ (`MKT_DATA`, `HUB_DATA`, `CAMPAIGN`, `PRIVATE_JSON`), nên view Khối II không đổi cách đọc.
   `App.tsx` chỉ nạp view (React.lazy) **sau khi** phần dữ liệu của nó đã về (`viewDataParts()`):
+  - `biz` (Khối I: `data.json` trừ trường Marketing + `daily.json` + `product.json` + `capacity.json`) — mọi tài khoản đã
+    đăng nhập. `HubGate` tải phần này **trước khi** dựng `FilterProvider` + Sidebar, vì chúng đọc `HUB_DATA` ngay lúc khởi tạo.
+    `src/data/index.ts` · `daily.ts` · `product.ts` · `capacity.ts` không còn `import` JSON; số được đổ vào qua
+    `hydrateHubData()` / `hydrateDaily()` / `Object.assign`;
   - `core` cho mọi màn Khối II, III, D1, D2;
   - thêm `campaign` (~2 MB) cho M7 · M7.1 · M7.2.
 - **API live cũng khoá.** `/api/ads/performance` (M4, M5) và `/api/zalo/performance` (M8.1) trả `403` nếu không có quyền `mkt`.
@@ -32,6 +41,10 @@ Trước A1, `data_mkt.json`, `campaign.json`, `reservation.json` và `budget_q4
 
 Thêm trường Marketing mới vào `data.json` thì phải thêm tên vào `PRIVATE_HUB_KEYS`.
 Thêm file JSON Marketing mới thì thêm vào `PRIVATE_DATA_FILES` và trả qua `_data.ts`.
+Thêm file JSON mới cho Khối I thì cũng vậy, trả trong phần `biz`.
+
+**Chạy local:** muốn xem số trên localhost phải cấu hình đăng nhập (`DATABASE_URL`, `HUB_OWNER_EMAILS`,
+`HUB_OWNER_PASSWORD_HASH` trong `.env.local`, mục 3). Thiếu thì localhost cũng chỉ là màn hình trống.
 
 ## 3. Đăng nhập và mật khẩu
 

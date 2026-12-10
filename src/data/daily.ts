@@ -7,12 +7,19 @@
  * `DAILY_PARTY` là phần KHÁCH TIỆC của `DAILY` (HĐ ≥ `GUEST_SEGMENT.party_min_guests`
  * khách). Khách lẻ không lưu riêng: lẻ = DAILY − DAILY_PARTY, nên hai phần luôn
  * cộng đúng bằng số chính thức.
+ *
+ * A1 · Từ 12/2026 file này không còn `import` tĩnh daily.json — số do src/data/private.ts
+ * (phần `biz`, sau đăng nhập) đổ vào qua hydrateDaily(), trước khi M1 / M3 được nạp.
  */
-import raw from './daily.json';
-import { DailyBundle } from '../types/hub';
+import { DailyBundle, DailySales, GuestSegmentMeta } from '../types/hub';
 
-const bundle = raw as unknown as DailyBundle;
+export const DAILY: DailySales[] = [];
+export const DAILY_PARTY: DailySales[] = [];
+export const GUEST_SEGMENT = {} as GuestSegmentMeta;
 
-export const DAILY = bundle.rows;
-export const DAILY_PARTY = bundle.party ?? [];
-export const GUEST_SEGMENT = bundle.segment;
+export function hydrateDaily(raw: unknown): void {
+  const bundle = (raw ?? {}) as Partial<DailyBundle>;
+  DAILY.splice(0, DAILY.length, ...(bundle.rows ?? []));
+  DAILY_PARTY.splice(0, DAILY_PARTY.length, ...(bundle.party ?? []));
+  Object.assign(GUEST_SEGMENT, bundle.segment ?? {});
+}

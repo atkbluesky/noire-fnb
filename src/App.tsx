@@ -50,8 +50,8 @@ const DashboardContent: React.FC = () => {
     window.scrollTo(0, 0);
   }, [activeView]);
 
-  /* A1 · Màn Khối II / III (và D1, D2) cần quyền `mkt`; A1 chỉ Owner. Không đủ quyền → âm thầm
-     về M0, không báo "bị chặn" để khách không biết các màn đó tồn tại. */
+  /* A1 · Tới đây người dùng ĐÃ đăng nhập và Khối I đã tải (HubGate lo). Màn Khối II / III (và D1, D2)
+     cần thêm quyền `mkt`; A1 chỉ Owner. Không đủ quyền → âm thầm về M0. */
   const parts = viewDataParts(activeView);
   const isPrivate = parts.length > 0;
   const blocked = ready && ((isPrivate && !canMkt) || (activeView === 'a1' && !isOwner));
@@ -187,12 +187,67 @@ const DashboardContent: React.FC = () => {
   );
 };
 
+const hashView = () => window.location.hash.replace('#', '').split('?')[0].trim();
+
+/**
+ * A1 · Cổng vào Hub. Từ 12/2026 cả Khối I cũng khoá: chưa đăng nhập thì để màn hình trống
+ * (không menu, không số, không nhắc tới màn nào) — riêng `#login` hiện form đăng nhập.
+ * Đăng nhập xong mới tải phần `biz` (Khối I) rồi mới dựng FilterProvider + màn hình, vì
+ * FilterProvider và các view đọc HUB_DATA ngay khi khởi tạo.
+ */
+const HubGate: React.FC = () => {
+  const { ready, user, ensureData } = useAuth();
+  const [view, setView] = useState(hashView);
+  const [bizReady, setBizReady] = useState(() => isPrivateLoaded('biz'));
+  const [bizError, setBizError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const onHash = () => setView(hashView());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    setBizError(null);
+    ensureData(['biz'])
+      .then(() => { if (alive) setBizReady(true); })
+      .catch((e: Error) => { if (alive) setBizError(e.message); });
+    return () => { alive = false; };
+  }, [user, ensureData, attempt]);
+
+  if (!ready) return <div className="min-h-screen bg-brand-dark" />;
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-brand-dark text-brand-text">
+        {view === 'login' && (
+          <Suspense fallback={null}><LoginView /></Suspense>
+        )}
+      </div>
+    );
+  }
+  if (bizError) {
+    return (
+      <div className="min-h-screen bg-brand-dark p-10 text-center text-xs text-brand-muted">
+        Không tải được dữ liệu ({bizError}).{' '}
+        <button className="text-brand-gold underline" onClick={() => setAttempt(a => a + 1)}>Thử lại</button>
+      </div>
+    );
+  }
+  if (!bizReady) return <div className="min-h-screen bg-brand-dark"><ViewFallback /></div>;
+  return (
+    <FilterProvider>
+      <DashboardContent />
+    </FilterProvider>
+  );
+};
+
 export function App() {
   return (
     <AuthProvider>
-      <FilterProvider>
-        <DashboardContent />
-      </FilterProvider>
+      <HubGate />
     </AuthProvider>
   );
 }

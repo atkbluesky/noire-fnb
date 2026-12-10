@@ -1,8 +1,9 @@
 /**
  * A1 · Trạng thái đăng nhập của Hub (docs/modules/A1_Phan_quyen.md).
  *
- * Khách (chưa đăng nhập) chỉ thấy Khối I. Người có quyền `mkt` (hoặc Owner) thấy thêm Khối II + III;
- * dữ liệu của hai khối đó chỉ được tải sau khi server xác nhận quyền (src/data/private.ts).
+ * Khách (chưa đăng nhập) không thấy gì — màn hình trống, riêng #login hiện form (App.tsx · HubGate).
+ * Mọi tài khoản đăng nhập thấy Khối I; người có quyền `mkt` (hoặc Owner) thấy thêm Khối II + III.
+ * Dữ liệu chỉ được tải sau khi server xác nhận quyền (src/data/private.ts).
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { isPrivateLoaded, loadPrivatePart, type PrivatePart } from '../data/private';

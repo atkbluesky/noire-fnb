@@ -6,10 +6,10 @@
  * Dữ liệu nằm ở dạng nén (xem ProductBundle). M2 gộp lại theo bộ lọc kỳ · brand ·
  * phạm vi bằng `aggregateProducts` — vì vậy chọn brand ở thanh lọc là số đổi thật.
  */
-import raw from './product.json';
 import { MenuClass, ProductBundle, ProductItem } from '../types/hub';
 
-export const PRODUCT_BUNDLE = raw as unknown as ProductBundle;
+/** A1: rỗng cho tới khi src/data/private.ts nạp phần `biz` (sau đăng nhập). */
+export const PRODUCT_BUNDLE = {} as ProductBundle;
 
 const median = (xs: number[]): number => {
   if (!xs.length) return 0;
