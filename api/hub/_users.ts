@@ -2,17 +2,19 @@
  * A1 · /api/hub/users — chỉ Owner.
  *   GET  → danh sách người xem
  *   POST → { op: 'create' | 'reset' | 'disable' | 'enable' | 'delete' | 'modules', email, modules? }
+ *          modules = mã các cổng được tích (m0…m11, r1). Lưu kèm HUB_GATE_MARKER (xem _session.ts).
  *          create / reset trả về `password` — hiện ĐÚNG 1 LẦN, server chỉ lưu bản băm.
  */
 import {
-  generatePassword, hashPassword, HUB_MODULES, hubIdentity, hubSql, json, normEmail, originSecure,
-  ownerEmails, revokeSessions, validEmail, validMutation, type HubEnv,
+  effectiveGates, generatePassword, hashPassword, HUB_GATE_MARKER, HUB_GATES, hubIdentity, hubSql, json,
+  normEmail, originSecure, ownerEmails, revokeSessions, validEmail, validMutation, type HubEnv,
 } from './_session.js';
 
-const cleanModules = (value: unknown): string[] =>
-  Array.isArray(value)
-    ? [...new Set(value.filter((m): m is string => typeof m === 'string' && (HUB_MODULES as readonly string[]).includes(m)))]
-    : [...HUB_MODULES];
+/** Chỉ giữ mã cổng hợp lệ, theo thứ tự HUB_GATES, kèm dấu "đã lưu theo cổng". Không gửi = không cổng nào. */
+const cleanModules = (value: unknown): string[] => {
+  const picked = Array.isArray(value) ? value.filter((m): m is string => typeof m === 'string') : [];
+  return [HUB_GATE_MARKER, ...HUB_GATES.filter(g => picked.includes(g))];
+};
 
 export async function handleHubUsers(req: Request, env: HubEnv = process.env): Promise<Response> {
   if (!['GET', 'POST'].includes(req.method)) return json(405, { ok: false, error: 'Sai phương thức' });
@@ -29,7 +31,8 @@ export async function handleHubUsers(req: Request, env: HubEnv = process.env): P
         select u.email, u.modules, u.active, u.created_at, u.password_set_at, u.last_login_at,
           (select count(*)::int from hub_session s where s.email = u.email and s.expires_at > now()) as sessions
         from hub_user u order by u.created_at desc`;
-      return json(200, { ok: true, owners: ownerEmails(env), modules: HUB_MODULES, users });
+      for (const u of users) u.modules = effectiveGates(u.modules as string[] | null);
+      return json(200, { ok: true, owners: ownerEmails(env), modules: HUB_GATES, users });
     }
 
     let body: Record<string, unknown>;
@@ -70,6 +73,8 @@ export async function handleHubUsers(req: Request, env: HubEnv = process.env): P
       case 'modules': {
         if (!existing) return json(404, { ok: false, error: 'Không có email này' });
         await sql`update hub_user set modules = ${cleanModules(body.modules)} where email = ${email}`;
+        // Phiên đang mở đọc quyền mới ngay ở lần gọi kế tiếp (hubIdentity đọc modules mỗi lần) —
+        // người đó chỉ cần tải lại trang, không phải đăng nhập lại.
         return json(200, { ok: true, email });
       }
       case 'delete': {

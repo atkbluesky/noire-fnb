@@ -37,8 +37,8 @@ const num = (value: unknown) => Number(value) || 0;
 
 export async function handleZaloPerformance(req: Request, env: ZaloEnv = process.env): Promise<Response> {
   if (req.method !== 'GET') return json(405, { ok: false, error: 'Chỉ nhận GET' });
-  // A1: số Zalo OA thuộc Khối II — chỉ người đăng nhập có quyền `mkt` mới gọi được.
-  if (!await hubAllows(req, env, 'mkt')) return json(403, { ok: false, error: 'Không có quyền xem' });
+  // A1: số Zalo OA (M8.1) — chỉ người được tích cổng M8 mới gọi được.
+  if (!await hubAllows(req, env, 'm8')) return json(403, { ok: false, error: 'Không có quyền xem' });
   const url = new URL(req.url);
   const rawPeriod = url.searchParams.get('period') ?? '7d';
   const range = customRange(url);

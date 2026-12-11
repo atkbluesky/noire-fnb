@@ -1,12 +1,13 @@
 /**
  * A1 · Trạng thái đăng nhập của Hub (docs/modules/A1_Phan_quyen.md).
  *
- * Khách (chưa đăng nhập) không thấy gì — màn hình trống, riêng #login hiện form (App.tsx · HubGate).
- * Mọi tài khoản đăng nhập thấy Khối I; người có quyền `mkt` (hoặc Owner) thấy thêm Khối II + III.
+ * Khách (chưa đăng nhập) không thấy số nào — khung Hub + nút đăng nhập (App.tsx · HubGate · GuestShell).
+ * Từ 12/2026 quyền theo CỔNG: `user.modules` = mã các cổng Owner đã tích ở A1 (m0…m11, r1);
+ * cổng con đi theo cổng mẹ (`viewGate()`). Owner xem mọi cổng. `canMkt` = có ít nhất 1 cổng Khối II / III.
  * Dữ liệu chỉ được tải sau khi server xác nhận quyền (src/data/private.ts).
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { isPrivateLoaded, loadPrivatePart, type PrivatePart } from '../data/private';
+import { HUB_GATES, MKT_GATES, isPrivateLoaded, loadPrivatePart, viewGate, type PrivatePart } from '../data/private';
 
 export interface HubUser {
   email: string;
@@ -20,6 +21,10 @@ interface AuthContextValue {
   user: HubUser | null;
   canMkt: boolean;
   isOwner: boolean;
+  /** Người đang đăng nhập có được mở màn `view` (vd. 'm5', 'm71', 'r1') không. */
+  canView: (view: string) => boolean;
+  /** Màn đầu tiên người này được xem (theo thứ tự menu) — null nếu chưa được tích cổng nào. */
+  homeView: string | null;
   /** Tăng mỗi khi một phần dữ liệu riêng tải xong — để các khung đọc MKT_DATA vẽ lại. */
   dataVersion: number;
   login: (email: string, password: string) => Promise<string | null>;
@@ -56,7 +61,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => { alive = false; };
   }, []);
 
-  const canMkt = Boolean(user && (user.role === 'owner' || user.modules.includes('mkt')));
+  const isOwner = user?.role === 'owner';
+  const canMkt = Boolean(user && (isOwner || user.modules.includes('mkt') || MKT_GATES.some(g => user.modules.includes(g))));
+
+  const canView = useCallback((view: string): boolean => {
+    if (!user) return false;
+    const gate = viewGate(view);
+    if (gate === null) return true;
+    if (isOwner) return true;
+    if (gate === 'owner') return false;
+    if (gate === 'mkt') return canMkt;
+    return user.modules.includes(gate);
+  }, [user, isOwner, canMkt]);
+
+  const homeView = useMemo(
+    () => (user ? HUB_GATES.find(g => isOwner || user.modules.includes(g)) ?? null : null),
+    [user, isOwner],
+  );
 
   const ensureData = useCallback(async (parts: PrivatePart[]) => {
     const missing = parts.filter(p => !isPrivateLoaded(p));
@@ -90,8 +111,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const value = useMemo<AuthContextValue>(() => ({
-    ready, user, canMkt, isOwner: user?.role === 'owner', dataVersion, login, logout, ensureData,
-  }), [ready, user, canMkt, dataVersion, login, logout, ensureData]);
+    ready, user, canMkt, isOwner, canView, homeView, dataVersion, login, logout, ensureData,
+  }), [ready, user, canMkt, isOwner, canView, homeView, dataVersion, login, logout, ensureData]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

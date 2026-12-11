@@ -2,7 +2,9 @@
  * A1 · Phân quyền xem Hub — hạ tầng phiên đăng nhập.
  *
  * Mô hình (docs/modules/A1_Phan_quyen.md):
- *   · Khối I (M0–M3) công khai. Khối II + III (M4–M11, R1) và D1/D2 cần quyền `mkt`.
+ *   · Quyền theo CỔNG (từ 12/2026): Owner tích ở A1 từng cổng M0…M11, R1 cho mỗi email.
+ *     Cổng con đi theo cổng mẹ (M6.2→M6, M7.1/M7.2→M7, M8.1→M8). `mkt` = có ít nhất 1 cổng
+ *     Khối II / III (dùng cho gói số `core`, D1/D2). Khách chưa đăng nhập không xem được gì.
  *   · Owner khai trong env: HUB_OWNER_EMAILS (1 hoặc nhiều, cách nhau dấu phẩy) +
  *     HUB_OWNER_PASSWORD_HASH (tạo bằng `node scripts/hub-owner-hash.mjs`). Owner không nằm
  *     trong DB nên không bao giờ bị khoá nhầm; Owner có mọi quyền và quản lý được trang A1.
@@ -21,13 +23,34 @@ export interface HubEnv extends NodeJS.ProcessEnv {
   HUB_OWNER_PASSWORD_HASH?: string;
 }
 
-/** Quyền theo khối. Giai đoạn đầu chỉ có `mkt` (Khối II + III); cột modules để sẵn cho sau. */
-export const HUB_MODULES = ['mkt'] as const;
-export type HubModule = typeof HUB_MODULES[number];
+/** Các cổng phân quyền được — PHẢI khớp HUB_GATE_GROUPS ở src/data/private.ts. */
+export const HUB_BIZ_GATES = ['m0', 'm1', 'm2', 'm3'] as const;
+export const HUB_MKT_GATES = ['m4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11', 'r1'] as const;
+export const HUB_GATES: readonly string[] = [...HUB_BIZ_GATES, ...HUB_MKT_GATES];
+/** Giữ tên cũ cho nơi khác import: danh sách giá trị hợp lệ của cột hub_user.modules. */
+export const HUB_MODULES = HUB_GATES;
+/** `mkt` = có ít nhất 1 cổng Khối II / III; còn lại là mã cổng (m0…m11, r1). */
+export type HubModule = 'mkt' | string;
+
+/**
+ * Dấu đánh dấu hàng đã lưu theo cổng. Hàng cũ (trước 12/2026) chỉ có `{mkt}` hoặc `{}` — không có dấu
+ * này thì đọc theo nghĩa cũ để AI ĐANG XEM GÌ VẪN XEM ĐÚNG VẬY: mọi tài khoản thấy M0–M3, có `mkt`
+ * thấy thêm M4–M11 + R1. Owner lưu lại ở A1 là hàng được ghi theo cổng (kèm dấu).
+ */
+export const HUB_GATE_MARKER = 'gates:v2';
+
+export function effectiveGates(modules: readonly string[] | null | undefined): string[] {
+  const list = modules ?? [];
+  if (list.includes(HUB_GATE_MARKER) || list.some(m => HUB_GATES.includes(m))) {
+    return HUB_GATES.filter(g => list.includes(g));
+  }
+  return [...HUB_BIZ_GATES, ...(list.includes('mkt') ? HUB_MKT_GATES : [])];
+}
 
 export interface HubIdentity {
   email: string;
   role: 'owner' | 'viewer';
+  /** Mã các cổng được xem (đã quy đổi từ hàng cũ nếu cần). Owner: mọi cổng. */
   modules: string[];
 }
 
@@ -186,21 +209,28 @@ export async function hubIdentity(req: Request, env: HubEnv): Promise<HubIdentit
 
   if (ownerEmails(env).includes(row.email)) {
     return row.credential_tag === sha256(ownerHash(env) ?? '')
-      ? { email: row.email, role: 'owner', modules: [...HUB_MODULES] }
+      ? { email: row.email, role: 'owner', modules: [...HUB_GATES] }
       : null;
   }
   if (!row.password_hash || row.credential_tag !== sha256(row.password_hash)) return null;
-  return { email: row.email, role: 'viewer', modules: row.modules ?? [] };
+  return { email: row.email, role: 'viewer', modules: effectiveGates(row.modules) };
 }
 
-export const hasModule = (who: HubIdentity | null, module: HubModule): boolean =>
-  Boolean(who && (who.role === 'owner' || who.modules.includes(module)));
+/** true khi người dùng xem được ÍT NHẤT MỘT trong các cổng `module` (`mkt` = bất kỳ cổng Khối II / III). */
+export function hasModule(who: HubIdentity | null, module: HubModule | readonly HubModule[]): boolean {
+  if (!who) return false;
+  if (who.role === 'owner') return true;
+  const wanted = (Array.isArray(module) ? module : [module]) as string[];
+  return wanted.some(m => (m === 'mkt'
+    ? HUB_MKT_GATES.some(g => who.modules.includes(g))
+    : who.modules.includes(m)));
+}
 
 /**
- * Dùng cho API khác (M5 /api/ads/performance, M8.1 /api/zalo/performance): true khi người gọi
- * có quyền `module`. Lỗi DB → false (đóng cửa an toàn).
+ * Dùng cho API khác (M4/M5 /api/ads/performance, M8.1 /api/zalo/performance): true khi người gọi
+ * xem được ít nhất một cổng trong `module`. Lỗi DB → false (đóng cửa an toàn).
  */
-export async function hubAllows(req: Request, env: HubEnv, module: HubModule = 'mkt'): Promise<boolean> {
+export async function hubAllows(req: Request, env: HubEnv, module: HubModule | readonly HubModule[] = 'mkt'): Promise<boolean> {
   try {
     return hasModule(await hubIdentity(req, env), module);
   } catch (error) {

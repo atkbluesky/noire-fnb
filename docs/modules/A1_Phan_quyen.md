@@ -4,20 +4,34 @@
 
 ## 1. Ai thấy gì
 
-| Người xem | Khối I (M0–M3) | Khối II (M4–M11) + Khối III (R1) + D1/D2 | Trang A1 |
+| Người xem | Cổng M0 … M11, R1 | D1 / D2 (ẩn khỏi menu) | Trang A1 |
 |---|---|---|---|
 | Khách (chưa đăng nhập) | ❌ | ❌ | ❌ |
-| Email không có quyền `mkt` | ✅ | ❌ — menu, ⌘K, tiêu đề, bộ đếm QA đều không nhắc tới; gõ `#m5`, `#r1`, `#a1`… thì bị đưa về `#m0` | ❌ |
-| Email được cấp quyền `mkt` | ✅ | ✅ | ❌ |
-| Owner (`HUB_OWNER_EMAILS`) | ✅ | ✅ | ✅ |
+| Email do Owner tạo | ✅ **chỉ các cổng được tích** ở A1. Cổng không tích: menu, ⌘K, tiêu đề đều không nhắc tới; gõ `#m5`, `#r1`, `#a1`… thì bị đưa về cổng đầu tiên người đó được xem | ✅ nếu có ≥ 1 cổng Khối II / III | ❌ |
+| Email chưa được tích cổng nào | ❌ — đăng nhập chỉ thấy dòng "chưa được cấp quyền xem cổng nào" + nút đăng xuất, không tải số | ❌ | ❌ |
+| Owner (`HUB_OWNER_EMAILS`) | ✅ mọi cổng | ✅ | ✅ |
+
+### 1.1 Phân quyền theo cổng (từ 12/2026)
+
+- Trang A1 vẽ **3 khối ô tích**: I · Kết quả kinh doanh (M0–M3) · II · Marketing & Tăng trưởng (M4–M11) · III · Chiến lược & Cảnh báo (R1).
+  Tích tiêu đề khối = tích / bỏ cả khối (khối tích một phần hiện dấu "−"). Tích ngay lúc thêm email, hoặc sửa ở từng người rồi bấm **Lưu quyền**.
+- **Cổng con đi theo cổng mẹ:** M6 gồm M6.2 · M7 gồm M7.1, M7.2 · M8 gồm M8.1 · M11 gồm link cũ `#m101`. Tổng 13 ô.
+- Danh sách cổng: `HUB_GATE_GROUPS` (`src/data/private.ts`) — **phải khớp** `HUB_BIZ_GATES` / `HUB_MKT_GATES` (`api/hub/_session.ts`).
+  Thêm cổng mới thì thêm ở cả hai chỗ.
+- Lưu ở cột `hub_user.modules`: mã cổng + dấu `gates:v2`. **Hàng cũ** (trước 12/2026, chỉ có `{mkt}` hoặc `{}`, không có dấu)
+  được đọc theo nghĩa cũ — mọi tài khoản thấy M0–M3, có `mkt` thấy thêm M4–M11 + R1 — nên ai đang xem gì vẫn xem đúng vậy cho tới
+  khi Owner sửa và bấm Lưu quyền (`effectiveGates()`). Không cần chạy migration.
+- Đổi quyền có hiệu lực ở lần gọi API kế tiếp: người đó **tải lại trang** là thấy quyền mới, không phải đăng nhập lại.
+- Frontend: `AuthContext.canView(view)` / `homeView` → `visibleNavGroups(canMkt, canView)` (Sidebar, ⌘K, TopHeader) và
+  `App.tsx · DashboardContent` (chặn link). `canMkt` = có ít nhất 1 cổng Khối II / III.
 
 **Từ 12/2026 Khối I cũng khoá.** Khách chưa đăng nhập mở Hub chỉ thấy **khung Hub** (`src/components/layout/GuestShell.tsx`,
 gọi từ `App.tsx` · `HubGate`): logo, sidebar **không có menu cổng nào** (kể cả M0–M3), vùng nội dung báo "Đăng nhập để xem số liệu" —
 **không có số nào**, không nhắc tới màn nào. Nút đăng nhập nằm ở **góc dưới sidebar** (cùng chỗ hiện email + đăng xuất khi đã đăng nhập);
-bấm nút đó, bấm nút giữa màn, hoặc mở link `…/#login` thì form email hiện ở vùng nội dung. Đăng nhập xong về `#m0`.
+bấm nút đó, bấm nút giữa màn, hoặc mở link `…/#login` thì form email hiện ở vùng nội dung. Đăng nhập xong về `#m0`
+(không có quyền M0 thì tự chuyển sang cổng đầu tiên được xem).
 `GuestShell` không đọc `HUB_DATA` / `MKT_DATA` và không cần `FilterProvider`.
 
-Quyền hiện có **1 mức**: `mkt` = Khối II + III. Khối I chỉ cần đăng nhập (mọi tài khoản). Cột `hub_user.modules` (mảng) để dành cho việc chia theo cổng sau này.
 
 ## 2. Dữ liệu được khoá thật, không chỉ ẩn menu
 
@@ -28,16 +42,18 @@ Trước A1, `data_mkt.json`, `campaign.json`, `reservation.json` và `budget_q4
   `PRIVATE_DATA_FILES` (4 file trên + từ 12/2026 thêm `data.json`, `daily.json`, `product.json`, `capacity.json`).
   Plugin này cũng gỡ các trường `PRIVATE_HUB_KEYS` (`api/hub/_data.ts`: `nature_meta, nature, promo_month, campaigns, booking*`)
   khỏi `data.json` khi đóng bundle. File trên đĩa vẫn giữ đủ trường cho script, QA và API.
-- **Nạp sau đăng nhập.** `src/data/private.ts` gọi `/api/hub/data?part=core|campaign`, server chỉ trả khi phiên có quyền `mkt`.
+- **Nạp sau đăng nhập.** `src/data/private.ts` gọi `/api/hub/data?part=biz|core|campaign`, server kiểm quyền theo cổng (`PART_NEEDS`).
+  **Chặn tới mức gói, không tới từng cổng** (đã chốt với Owner 11/12/2026) — xem §5.
   Dữ liệu được đổ vào đúng các object cũ (`MKT_DATA`, `HUB_DATA`, `CAMPAIGN`, `PRIVATE_JSON`), nên view Khối II không đổi cách đọc.
   `App.tsx` chỉ nạp view (React.lazy) **sau khi** phần dữ liệu của nó đã về (`viewDataParts()`):
-  - `biz` (Khối I: `data.json` trừ trường Marketing + `daily.json` + `product.json` + `capacity.json`) — mọi tài khoản đã
-    đăng nhập. `HubGate` tải phần này **trước khi** dựng `FilterProvider` + Sidebar, vì chúng đọc `HUB_DATA` ngay lúc khởi tạo.
+  - `biz` (Khối I: `data.json` trừ trường Marketing + `daily.json` + `product.json` + `capacity.json`) — tài khoản có **≥ 1 cổng bất kỳ**
+    (thanh lọc tháng / cửa hàng và các màn Khối II đều đọc `HUB_DATA`). `HubGate` tải phần này **trước khi** dựng `FilterProvider` + Sidebar,
+    vì chúng đọc `HUB_DATA` ngay lúc khởi tạo.
     `src/data/index.ts` · `daily.ts` · `product.ts` · `capacity.ts` không còn `import` JSON; số được đổ vào qua
     `hydrateHubData()` / `hydrateDaily()` / `Object.assign`;
-  - `core` cho mọi màn Khối II, III, D1, D2;
-  - thêm `campaign` (~2 MB) cho M7 · M7.1 · M7.2.
-- **API live cũng khoá.** `/api/ads/performance` (M4, M5) và `/api/zalo/performance` (M8.1) trả `403` nếu không có quyền `mkt`.
+  - `core` cho mọi màn Khối II, III, D1, D2 — cần ≥ 1 cổng Khối II / III;
+  - thêm `campaign` (~2 MB) cho M7 · M7.1 · M7.2 — cần cổng M7.
+- **API live khoá theo cổng.** `/api/ads/performance` cần cổng M4 hoặc M5; `/api/zalo/performance` (M8.1) cần cổng M8 — không có thì `403`.
   `/api/ads/export` giữ nguyên cơ chế `CRON_SECRET` / `ADS_EXPORT_SECRET`.
 - Vercel đóng `src/data/*.json` vào function `api/hub/[action].ts` qua `functions.includeFiles` trong `vercel.json`.
 - Số function: 10 → **11/12** (gói Hobby).
@@ -75,6 +91,10 @@ Thêm file JSON mới cho Khối I thì cũng vậy, trả trong phần `biz`.
 `database/migrations/007_hub_auth.sql`. API tự tạo bảng (`create … if not exists`) ở lần đăng nhập đầu tiên, nên chạy tay file này là tuỳ chọn.
 
 ## 5. Giới hạn đã biết
+
+- **Số liệu chặn theo gói, không theo từng cổng.** Người chỉ có M8 vẫn nhận cả gói `core` (gồm số M4, M5, M9…); người chỉ có cổng
+  Khối II vẫn nhận gói `biz` (số Khối I). Menu, link và API live thì chặn đúng cổng — người rành DevTools mới đọc được phần thừa.
+  Muốn chặt tới từng cổng phải tách `data_mkt.json` theo cổng ở `_data.ts`.
 
 - Người đã được cấp quyền vẫn có thể chụp màn hình hoặc copy số. Phân quyền chỉ chặn người **không** có quyền.
 - Code giao diện của Khối II (nhãn, chữ cố định) vẫn nằm trong bundle; **số liệu** thì không.

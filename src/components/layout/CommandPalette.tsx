@@ -7,7 +7,7 @@ import { HUB_DATA } from '../../data';
 
 export const CommandPalette: React.FC = () => {
   const { isCommandPaletteOpen, setIsCommandPaletteOpen, setActiveView } = useFilters();
-  const { canMkt } = useAuth();
+  const { canMkt, canView } = useAuth();
   const [query, setQuery] = useState('');
 
   useEffect(() => {
@@ -28,7 +28,7 @@ export const CommandPalette: React.FC = () => {
   if (!isCommandPaletteOpen) return null;
 
   // Search items across modules, stores, categories
-  const allModules = visibleNavGroups(canMkt).flatMap(g => g.items);
+  const allModules = visibleNavGroups(canMkt, canView).flatMap(g => g.items);
   const matchedModules = allModules.filter(m => 
     m.title.toLowerCase().includes(query.toLowerCase()) || 
     m.code.toLowerCase().includes(query.toLowerCase())

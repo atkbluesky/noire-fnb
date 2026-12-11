@@ -7,15 +7,19 @@
  * trong vercel.json; local thì vite.config.ts gắn cùng handler này.
  *
  *   biz      = Khối I (M0–M3): data.json (trừ PRIVATE_HUB_KEYS) + daily.json + product.json
- *              + capacity.json — MỌI tài khoản đã đăng nhập (khách không xem được gì).
+ *              + capacity.json — tài khoản được xem ÍT NHẤT 1 cổng bất kỳ (thanh lọc tháng / cửa hàng
+ *              và các màn Khối II đều đọc HUB_DATA, nên mọi cổng đều cần gói này).
  *   core     = data_mkt.json + các trường Marketing của data.json (PRIVATE_HUB_KEYS)
- *              + reservation.json (M11) + budget_q4.json (M4) — cần quyền `mkt`
- *   campaign = campaign.json (cụm M7 — ~2 MB nên tách riêng, chỉ tải khi mở M7)
+ *              + reservation.json (M11) + budget_q4.json (M4) — cần ít nhất 1 cổng Khối II / III (`mkt`)
+ *   campaign = campaign.json (cụm M7 — ~2 MB nên tách riêng) — cần cổng M7
+ *
+ * Phân quyền theo cổng chặn tới mức GÓI: người chỉ có M8 vẫn nhận cả gói `core` (gồm số M5…).
+ * Menu / link / API live thì chặn đúng cổng (docs/modules/A1_Phan_quyen.md §5).
  */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { hubAllows, hubIdentity, json, type HubEnv } from './_session.js';
+import { HUB_GATES, hubAllows, json, type HubEnv, type HubModule } from './_session.js';
 
 /**
  * Trường Marketing nằm ké trong data.json. vite.config.ts (plugin noire-hub-private) đọc CÙNG danh
@@ -74,22 +78,18 @@ async function build(part: Part): Promise<{ body: string; gz: Buffer }> {
   return out;
 }
 
-/** Khối I: chỉ cần đăng nhập (mọi vai trò). Lỗi DB → false (đóng cửa an toàn). */
-async function signedIn(req: Request, env: HubEnv): Promise<boolean> {
-  try {
-    return Boolean(await hubIdentity(req, env));
-  } catch (error) {
-    console.error('[hub-data]', error);
-    return false;
-  }
-}
+/** Gói nào cần quyền gì (bất kỳ một trong các cổng). hubAllows: lỗi DB → false (đóng cửa an toàn). */
+const PART_NEEDS: Record<Part, HubModule | readonly HubModule[]> = {
+  biz: HUB_GATES,
+  core: 'mkt',
+  campaign: 'm7',
+};
 
 export async function handleHubData(req: Request, env: HubEnv = process.env): Promise<Response> {
   if (req.method !== 'GET') return json(405, { ok: false, error: 'Chỉ nhận GET' });
   const part = (new URL(req.url).searchParams.get('part') ?? 'core') as Part;
   if (!PARTS.includes(part)) return json(400, { ok: false, error: 'part không hợp lệ' });
-  const allowed = part === 'biz' ? await signedIn(req, env) : await hubAllows(req, env, 'mkt');
-  if (!allowed) return json(403, { ok: false, error: 'Không có quyền xem' });
+  if (!await hubAllows(req, env, PART_NEEDS[part])) return json(403, { ok: false, error: 'Không có quyền xem' });
 
   const { body, gz } = await build(part);
   const headers: Record<string, string> = {
