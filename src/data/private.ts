@@ -15,7 +15,7 @@ import { hydrateDaily } from './daily';
 import { CAPACITY } from './capacity';
 import { PRODUCT_BUNDLE } from './product';
 
-/** biz = Khối I (mọi tài khoản đăng nhập) · core = Khối II + III · campaign = cụm M7. */
+/** biz = Khối I (mọi cổng đều cần) · core = Khối II + III · campaign = cụm M7. */
 export type PrivatePart = 'biz' | 'core' | 'campaign';
 
 /** File riêng không gắn vào object nào sẵn có (M11 reservation, M4 budget_q4). */
@@ -59,9 +59,37 @@ export function loadPrivatePart(part: PrivatePart): Promise<void> {
   return job;
 }
 
-/** Khối I — mọi tài khoản đã đăng nhập đều xem được (khách chưa đăng nhập: không thấy gì).
+/** Khối I (M0–M3). Từ 12/2026 phải được Owner tích từng cổng mới xem được (HUB_GATE_GROUPS).
  *  Dữ liệu của khối này (phần `biz`) được App.tsx nạp trước khi dựng bất kỳ màn nào. */
 export const PUBLIC_VIEWS = ['m0', 'm1', 'm2', 'm3'];
+
+/**
+ * A1 · Các cổng phân quyền được, nhóm theo khối — trang A1 vẽ ô tích theo đúng danh sách này.
+ * PHẢI khớp HUB_BIZ_GATES / HUB_MKT_GATES ở api/hub/_session.ts (server kiểm tra lại).
+ * Cổng con đi theo cổng mẹ: xem `viewGate()`.
+ */
+export const HUB_GATE_GROUPS: { id: string; title: string; gates: string[] }[] = [
+  { id: 'I', title: 'I · Kết quả kinh doanh', gates: ['m0', 'm1', 'm2', 'm3'] },
+  { id: 'II', title: 'II · Marketing & Tăng trưởng', gates: ['m4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11'] },
+  { id: 'III', title: 'III · Chiến lược & Cảnh báo', gates: ['r1'] },
+];
+export const HUB_GATES = HUB_GATE_GROUPS.flatMap(g => g.gates);
+/** Cổng Khối II + III — có ít nhất 1 cổng này = `canMkt` (được tải gói `core`). */
+export const MKT_GATES = HUB_GATE_GROUPS.filter(g => g.id !== 'I').flatMap(g => g.gates);
+
+const SUB_GATE: Record<string, string> = { m62: 'm6', m71: 'm7', m72: 'm7', m81: 'm8', m101: 'm11' };
+
+/**
+ * Màn → cổng quyết định quyền xem. `null` = màn không cần cổng (login). `'mkt'` = D1 / D2 (ẩn khỏi
+ * menu) — cần ít nhất 1 cổng Khối II / III như trước. `'owner'` = A1.
+ */
+export function viewGate(view: string): string | null {
+  if (view === 'login') return null;
+  if (view === 'a1') return 'owner';
+  if (view === 'd1' || view === 'd2') return 'mkt';
+  if (SUB_GATE[view]) return SUB_GATE[view];
+  return HUB_GATES.includes(view) ? view : 'm0';
+}
 
 /** Phần dữ liệu riêng mà mỗi màn hình cần. [] = màn công khai. */
 export function viewDataParts(view: string): PrivatePart[] {

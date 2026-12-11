@@ -221,28 +221,33 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
 
 /**
  * A1 · Menu theo quyền: tài khoản không có `mkt` chỉ thấy Khối I (PUBLIC_VIEWS); có `mkt` thấy đủ.
+ * Từ 12/2026 truyền thêm `canView` (AuthContext) để lọc theo TỪNG CỔNG Owner đã tích ở A1 —
+ * không truyền thì giữ hành vi cũ. Khối không còn cổng nào thì ẩn luôn tiêu đề khối.
  * (Khách chưa đăng nhập không tới được Sidebar — App.tsx · HubGate dựng GuestShell, không có menu.)
- * Sidebar, ⌘K và TopHeader đều đọc qua hàm này — không để lộ tên màn Marketing cho khách.
+ * Sidebar, ⌘K và TopHeader đều đọc qua hàm này — không để lộ tên màn người dùng không được xem.
  */
-export function visibleNavGroups(canMkt: boolean): NavGroup[] {
+export function visibleNavGroups(canMkt: boolean, canView?: (view: string) => boolean): NavGroup[] {
+  const byGate = (groups: NavGroup[]) => (canView
+    ? groups.map(g => ({ ...g, items: g.items.filter(it => canView(it.id)) })).filter(g => g.items.length)
+    : groups);
   if (!canMkt) {
-    return NAVIGATION_GROUPS
+    return byGate(NAVIGATION_GROUPS
       .map(g => ({ ...g, items: g.items.filter(it => PUBLIC_VIEWS.includes(it.id)) }))
-      .filter(g => g.items.length);
+      .filter(g => g.items.length));
   }
   const ready = socialReady();
-  return NAVIGATION_GROUPS.map(g => ({
+  return byGate(NAVIGATION_GROUPS.map(g => ({
     ...g,
     items: g.items.map(it => it.id === 'm6'
       ? { ...it, status: ready ? 'ok' as const : 'warning' as const, statusText: ready ? 'Kênh sở hữu' : 'Chờ số' }
       : it),
-  }));
+  })));
 }
 
 export const Sidebar: React.FC = () => {
   const { activeView, setActiveView, isSidebarOpen, setSidebarOpen } = useFilters();
-  const { user, canMkt, isOwner, logout } = useAuth();
-  const groups = visibleNavGroups(canMkt);
+  const { user, canMkt, canView, isOwner, logout } = useAuth();
+  const groups = visibleNavGroups(canMkt, canView);
 
   // Đếm trên CẢ HAI khối — trước đây chỉ đếm khối POS nên số hiển thị thiếu 2 chốt marketing.
   // A1: khách chỉ đếm chốt của khối POS (MKT_DATA rỗng khi chưa đăng nhập).

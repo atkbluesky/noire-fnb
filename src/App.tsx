@@ -44,30 +44,31 @@ const ViewFallback: React.FC = () => (
 
 const DashboardContent: React.FC = () => {
   const { activeView, setActiveView } = useFilters();
-  const { ready, canMkt, isOwner, ensureData } = useAuth();
+  const { ready, canMkt, isOwner, canView, homeView, ensureData } = useAuth();
   const [dataError, setDataError] = useState<string | null>(null);
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [activeView]);
 
-  /* A1 · Tới đây người dùng ĐÃ đăng nhập và Khối I đã tải (HubGate lo). Màn Khối II / III (và D1, D2)
-     cần thêm quyền `mkt`; A1 chỉ Owner. Không đủ quyền → âm thầm về M0. */
+  /* A1 · Tới đây người dùng ĐÃ đăng nhập và Khối I đã tải (HubGate lo). Mỗi màn cần đúng cổng Owner
+     đã tích ở A1 (cổng con theo cổng mẹ — canView); A1 chỉ Owner. Không đủ quyền → âm thầm về màn
+     đầu tiên người đó được xem (homeView), không báo "bị chặn". */
   const parts = viewDataParts(activeView);
   const isPrivate = parts.length > 0;
-  const blocked = ready && ((isPrivate && !canMkt) || (activeView === 'a1' && !isOwner));
+  const blocked = ready && !canView(activeView);
   useEffect(() => {
-    if (blocked) setActiveView('m0');
-  }, [blocked, setActiveView]);
+    if (blocked && homeView && homeView !== activeView) setActiveView(homeView);
+  }, [blocked, homeView, activeView, setActiveView]);
 
   /* Có quyền → tải phần dữ liệu riêng màn đó cần TRƯỚC khi nạp view (view đọc MKT_DATA ngay lúc import). */
   const partsKey = parts.join(',');
   useEffect(() => {
     setDataError(null);
-    if (!ready || !canMkt || !partsKey) return;
+    if (!ready || !canMkt || !partsKey || blocked) return;
     ensureData(partsKey.split(',') as typeof parts).catch((e: Error) => setDataError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, canMkt, partsKey, ensureData]);
+  }, [ready, canMkt, partsKey, blocked, ensureData]);
   const dataReady = !isPrivate || (canMkt && parts.every(isPrivateLoaded));
 
   const renderView = () => {
@@ -194,25 +195,36 @@ const DashboardContent: React.FC = () => {
  * bấm nút đăng nhập mới hiện form email.
  * Đăng nhập xong mới tải phần `biz` (Khối I) rồi mới dựng FilterProvider + màn hình, vì
  * FilterProvider và các view đọc HUB_DATA ngay khi khởi tạo.
+ * Tài khoản chưa được Owner tích cổng nào (A1) → báo một dòng + nút đăng xuất, không tải số.
  */
 const HubGate: React.FC = () => {
-  const { ready, user, ensureData } = useAuth();
+  const { ready, user, homeView, isOwner, logout, ensureData } = useAuth();
+  const noGate = Boolean(user) && !homeView && !isOwner;
   const [bizReady, setBizReady] = useState(() => isPrivateLoaded('biz'));
   const [bizError, setBizError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || noGate) return;
     let alive = true;
     setBizError(null);
     ensureData(['biz'])
       .then(() => { if (alive) setBizReady(true); })
       .catch((e: Error) => { if (alive) setBizError(e.message); });
     return () => { alive = false; };
-  }, [user, ensureData, attempt]);
+  }, [user, noGate, ensureData, attempt]);
 
   if (!ready) return <div className="min-h-screen bg-brand-dark" />;
   if (!user) return <GuestShell />;
+  if (noGate) {
+    return (
+      <div className="min-h-screen bg-brand-dark p-16 text-center text-xs text-brand-muted">
+        <p>Tài khoản <span className="text-brand-text">{user.email}</span> chưa được cấp quyền xem cổng nào.</p>
+        <p className="mt-1">Liên hệ người quản trị Hub để được tích quyền.</p>
+        <button className="mt-4 text-brand-gold underline" onClick={() => { void logout(); }}>Đăng xuất</button>
+      </div>
+    );
+  }
   if (bizError) {
     return (
       <div className="min-h-screen bg-brand-dark p-10 text-center text-xs text-brand-muted">

@@ -96,8 +96,8 @@ function groupBy(rows: MartRow[], key: (r: MartRow) => string) {
 
 export async function handleAdsPerformance(req: Request, env: AdsEnv = process.env): Promise<Response> {
   if (req.method !== 'GET') return json(405, { ok: false, error: 'Chỉ nhận GET' });
-  // A1: số Ads thuộc Khối II — chỉ người đăng nhập có quyền `mkt` mới gọi được.
-  if (!await hubAllows(req, env, 'mkt')) return json(403, { ok: false, error: 'Không có quyền xem' });
+  // A1: số Ads của M4 + M5 — chỉ người được tích cổng M4 hoặc M5 mới gọi được.
+  if (!await hubAllows(req, env, ['m4', 'm5'])) return json(403, { ok: false, error: 'Không có quyền xem' });
   if (!env.DATABASE_URL?.trim()) {
     return json(503, {
       ok: false, code: 'NOT_CONFIGURED',

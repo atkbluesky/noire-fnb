@@ -30,7 +30,7 @@ export const DRIVE_REPORT_LINKS: DriveReportItem[] = [
 
 export const TopHeader: React.FC = () => {
   const { activeView, setIsCommandPaletteOpen, theme, toggleTheme, toggleSidebar } = useFilters();
-  const { canMkt } = useAuth();
+  const { canMkt, canView } = useAuth();
   const [isReportOpen, setIsReportOpen] = useState(false);
   const reportDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -61,7 +61,7 @@ export const TopHeader: React.FC = () => {
   let currentGroup = '';
   let currentItem: any = null;
 
-  for (const group of visibleNavGroups(canMkt)) {
+  for (const group of visibleNavGroups(canMkt, canView)) {
     const found = group.items.find(it => it.id === activeView);
     if (found) {
       currentGroup = group.groupTitle;
