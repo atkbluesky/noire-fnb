@@ -187,26 +187,17 @@ const DashboardContent: React.FC = () => {
   );
 };
 
-const hashView = () => window.location.hash.replace('#', '').split('?')[0].trim();
-
 /**
- * A1 · Cổng vào Hub. Từ 12/2026 cả Khối I cũng khoá: chưa đăng nhập thì để màn hình trống
- * (không menu, không số, không nhắc tới màn nào) — riêng `#login` hiện form đăng nhập.
+ * A1 · Cổng vào Hub. Từ 12/2026 cả Khối I cũng khoá: chưa đăng nhập thì chỉ thấy form đăng nhập
+ * email (ở mọi địa chỉ, không riêng `#login`) — không menu, không số, không nhắc tới màn nào.
  * Đăng nhập xong mới tải phần `biz` (Khối I) rồi mới dựng FilterProvider + màn hình, vì
  * FilterProvider và các view đọc HUB_DATA ngay khi khởi tạo.
  */
 const HubGate: React.FC = () => {
   const { ready, user, ensureData } = useAuth();
-  const [view, setView] = useState(hashView);
   const [bizReady, setBizReady] = useState(() => isPrivateLoaded('biz'));
   const [bizError, setBizError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    const onHash = () => setView(hashView());
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -222,9 +213,7 @@ const HubGate: React.FC = () => {
   if (!user) {
     return (
       <div className="min-h-screen bg-brand-dark text-brand-text">
-        {view === 'login' && (
-          <Suspense fallback={null}><LoginView /></Suspense>
-        )}
+        <Suspense fallback={null}><LoginView /></Suspense>
       </div>
     );
   }
