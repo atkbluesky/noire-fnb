@@ -4,6 +4,7 @@ import { Sidebar } from './components/layout/Sidebar';
 import { TopHeader } from './components/layout/TopHeader';
 import { FilterBar } from './components/layout/FilterBar';
 import { CommandPalette } from './components/layout/CommandPalette';
+import { GuestShell } from './components/layout/GuestShell';
 import { FeedbackWidget } from './components/common/FeedbackWidget';
 import { adsMonths } from './views/ads/adsModel';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -188,8 +189,9 @@ const DashboardContent: React.FC = () => {
 };
 
 /**
- * A1 · Cổng vào Hub. Từ 12/2026 cả Khối I cũng khoá: chưa đăng nhập thì chỉ thấy form đăng nhập
- * email (ở mọi địa chỉ, không riêng `#login`) — không menu, không số, không nhắc tới màn nào.
+ * A1 · Cổng vào Hub. Từ 12/2026 cả Khối I cũng khoá: chưa đăng nhập thì chỉ thấy khung Hub
+ * (`GuestShell`: logo, menu Khối I, nút đăng nhập ở góc dưới sidebar) — không có số nào;
+ * bấm nút đăng nhập mới hiện form email.
  * Đăng nhập xong mới tải phần `biz` (Khối I) rồi mới dựng FilterProvider + màn hình, vì
  * FilterProvider và các view đọc HUB_DATA ngay khi khởi tạo.
  */
@@ -210,13 +212,7 @@ const HubGate: React.FC = () => {
   }, [user, ensureData, attempt]);
 
   if (!ready) return <div className="min-h-screen bg-brand-dark" />;
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-brand-dark text-brand-text">
-        <Suspense fallback={null}><LoginView /></Suspense>
-      </div>
-    );
-  }
+  if (!user) return <GuestShell />;
   if (bizError) {
     return (
       <div className="min-h-screen bg-brand-dark p-10 text-center text-xs text-brand-muted">
