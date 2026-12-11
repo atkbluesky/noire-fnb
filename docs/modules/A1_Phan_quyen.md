@@ -12,9 +12,9 @@
 | Owner (`HUB_OWNER_EMAILS`) | ✅ | ✅ | ✅ |
 
 **Từ 12/2026 Khối I cũng khoá.** Khách chưa đăng nhập mở Hub chỉ thấy **khung Hub** (`src/components/layout/GuestShell.tsx`,
-gọi từ `App.tsx` · `HubGate`): logo, menu Khối I (M0–M3, có ổ khoá), vùng nội dung báo "Đăng nhập để xem số liệu" — **không có số nào**,
-không nhắc tới Khối II / III. Nút đăng nhập nằm ở **góc dưới sidebar** (cùng chỗ hiện email + đăng xuất khi đã đăng nhập);
-bấm nút đó, bấm một mục menu, hoặc mở link `…/#login` thì form email hiện ở vùng nội dung. Đăng nhập xong về `#m0`.
+gọi từ `App.tsx` · `HubGate`): logo, sidebar **không có menu cổng nào** (kể cả M0–M3), vùng nội dung báo "Đăng nhập để xem số liệu" —
+**không có số nào**, không nhắc tới màn nào. Nút đăng nhập nằm ở **góc dưới sidebar** (cùng chỗ hiện email + đăng xuất khi đã đăng nhập);
+bấm nút đó, bấm nút giữa màn, hoặc mở link `…/#login` thì form email hiện ở vùng nội dung. Đăng nhập xong về `#m0`.
 `GuestShell` không đọc `HUB_DATA` / `MKT_DATA` và không cần `FilterProvider`.
 
 Quyền hiện có **1 mức**: `mkt` = Khối II + III. Khối I chỉ cần đăng nhập (mọi tài khoản). Cột `hub_user.modules` (mảng) để dành cho việc chia theo cổng sau này.

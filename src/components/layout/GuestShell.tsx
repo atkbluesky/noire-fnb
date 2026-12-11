@@ -1,17 +1,16 @@
 /**
  * A1 · Khung Hub cho khách CHƯA đăng nhập (App.tsx · HubGate).
  *
- * Khách thấy đúng dáng Hub — logo, menu Khối I (M0–M3), góc dưới sidebar có nút đăng nhập
- * (cùng chỗ hiện email + đăng xuất khi đã đăng nhập) — nhưng KHÔNG có số nào: dữ liệu Khối I
+ * Khách thấy dáng Hub — logo, sidebar KHÔNG có menu cổng nào, góc dưới sidebar có nút đăng nhập
+ * (cùng chỗ hiện email + đăng xuất khi đã đăng nhập) — và KHÔNG có số nào: dữ liệu Khối I
  * chỉ tải sau khi đăng nhập (phần `biz`, src/data/private.ts). Vì vậy file này không đọc
  * HUB_DATA / MKT_DATA và không cần FilterProvider (cả hai rỗng / chưa dựng khi chưa đăng nhập).
  *
- * Bấm nút đăng nhập (hoặc bất kỳ mục menu nào) → `#login` → form đăng nhập hiện ở vùng nội dung.
+ * Bấm nút đăng nhập → `#login` → form đăng nhập hiện ở vùng nội dung.
  * Đăng nhập xong LoginView đổi hash về `#m0`, HubGate tải Khối I rồi dựng Hub thật.
  */
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Lock, LogIn, Menu, X } from 'lucide-react';
-import { visibleNavGroups } from './Sidebar';
 
 const LoginView = lazy(() => import('../../views/LoginView').then(m => ({ default: m.LoginView })));
 
@@ -33,7 +32,6 @@ export const GuestShell: React.FC = () => {
   };
 
   const showLogin = view === 'login';
-  const groups = visibleNavGroups(false);
 
   return (
     <div className="min-h-screen bg-brand-dark text-brand-text flex">
@@ -71,30 +69,8 @@ export const GuestShell: React.FC = () => {
           </div>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
-          {groups.map(group => (
-            <div key={group.groupTitle} className="space-y-1">
-              <h2 className="px-2 pt-2.5 pb-1 text-[10.5px] font-black uppercase tracking-wider text-brand-text">
-                {group.groupTitle}
-              </h2>
-              <div className="space-y-0.5">
-                {group.items.map(item => (
-                  <button
-                    key={item.id}
-                    onClick={goLogin}
-                    title="Đăng nhập để xem"
-                    className="group flex w-full items-center rounded-lg py-2 sm:py-2.5 px-2.5 text-left text-xs text-brand-muted transition-all duration-150 hover:bg-brand-card/60 hover:text-brand-text"
-                  >
-                    <span className="flex-shrink-0 mr-2.5 text-brand-muted group-hover:text-brand-text">{item.icon}</span>
-                    <span className="font-mono text-[10.5px] font-bold opacity-85 flex-shrink-0 mr-1.5">{item.code}</span>
-                    <span className="truncate text-xs flex-1 min-w-0 font-medium">{item.title}</span>
-                    <Lock className="h-3 w-3 flex-shrink-0 text-brand-faint" />
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-        </nav>
+        {/* Không hiện menu cổng nào khi chưa đăng nhập — khách không biết Hub có những màn gì. */}
+        <div className="flex-1" />
 
         {/* Cùng chỗ với email + đăng xuất của Sidebar khi đã đăng nhập. */}
         <div className="border-t border-brand-border p-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] text-[10px] text-brand-muted bg-brand-dark/40">
