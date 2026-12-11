@@ -190,7 +190,7 @@ const DashboardContent: React.FC = () => {
 
 /**
  * A1 · Cổng vào Hub. Từ 12/2026 cả Khối I cũng khoá: chưa đăng nhập thì chỉ thấy khung Hub
- * (`GuestShell`: logo, menu Khối I, nút đăng nhập ở góc dưới sidebar) — không có số nào;
+ * (`GuestShell`: logo, không menu, nút đăng nhập ở góc dưới sidebar) — không có số nào;
  * bấm nút đăng nhập mới hiện form email.
  * Đăng nhập xong mới tải phần `biz` (Khối I) rồi mới dựng FilterProvider + màn hình, vì
  * FilterProvider và các view đọc HUB_DATA ngay khi khởi tạo.
