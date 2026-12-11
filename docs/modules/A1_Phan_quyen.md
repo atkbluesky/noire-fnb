@@ -7,7 +7,7 @@
 | Người xem | Cổng M0 … M11, R1 | D1 / D2 (ẩn khỏi menu) | Trang A1 |
 |---|---|---|---|
 | Khách (chưa đăng nhập) | ❌ | ❌ | ❌ |
-| Email do Owner tạo | ✅ **chỉ các cổng được tích** ở A1. Cổng không tích: menu, ⌘K, tiêu đề đều không nhắc tới; gõ `#m5`, `#r1`, `#a1`… thì bị đưa về cổng đầu tiên người đó được xem | ✅ nếu có ≥ 1 cổng Khối II / III | ❌ |
+| Email do Owner tạo | ✅ **chỉ các cổng được tích** ở A1. Cổng không tích: menu, ⌘K, tiêu đề đều không nhắc tới; gõ `#m5`, `#r1`, `#a1`… thì bị đưa về cổng đầu tiên người đó được xem; **số của cổng đó cũng không được gửi về trình duyệt** (§2.1) | ❌ (chỉ Owner) | ❌ |
 | Email chưa được tích cổng nào | ❌ — đăng nhập chỉ thấy dòng "chưa được cấp quyền xem cổng nào" + nút đăng xuất, không tải số | ❌ | ❌ |
 | Owner (`HUB_OWNER_EMAILS`) | ✅ mọi cổng | ✅ | ✅ |
 
@@ -42,8 +42,8 @@ Trước A1, `data_mkt.json`, `campaign.json`, `reservation.json` và `budget_q4
   `PRIVATE_DATA_FILES` (4 file trên + từ 12/2026 thêm `data.json`, `daily.json`, `product.json`, `capacity.json`).
   Plugin này cũng gỡ các trường `PRIVATE_HUB_KEYS` (`api/hub/_data.ts`: `nature_meta, nature, promo_month, campaigns, booking*`)
   khỏi `data.json` khi đóng bundle. File trên đĩa vẫn giữ đủ trường cho script, QA và API.
-- **Nạp sau đăng nhập.** `src/data/private.ts` gọi `/api/hub/data?part=biz|core|campaign`, server kiểm quyền theo cổng (`PART_NEEDS`).
-  **Chặn tới mức gói, không tới từng cổng** (đã chốt với Owner 11/12/2026) — xem §5.
+- **Nạp sau đăng nhập.** `src/data/private.ts` gọi `/api/hub/data?part=biz|core|campaign`, server kiểm quyền gói (`PART_NEEDS`)
+  rồi **cắt từng trường theo cổng** (§2.1) — mở DevTools cũng chỉ thấy số của cổng mình được tích.
   Dữ liệu được đổ vào đúng các object cũ (`MKT_DATA`, `HUB_DATA`, `CAMPAIGN`, `PRIVATE_JSON`), nên view Khối II không đổi cách đọc.
   `App.tsx` chỉ nạp view (React.lazy) **sau khi** phần dữ liệu của nó đã về (`viewDataParts()`):
   - `biz` (Khối I: `data.json` trừ trường Marketing + `daily.json` + `product.json` + `capacity.json`) — tài khoản có **≥ 1 cổng bất kỳ**
@@ -57,6 +57,26 @@ Trước A1, `data_mkt.json`, `campaign.json`, `reservation.json` và `budget_q4
   `/api/ads/export` giữ nguyên cơ chế `CRON_SECRET` / `ADS_EXPORT_SECRET`.
 - Vercel đóng `src/data/*.json` vào function `api/hub/[action].ts` qua `functions.includeFiles` trong `vercel.json`.
 - Số function: 10 → **11/12** (gói Hobby).
+
+### 2.1 Cắt số theo cổng (từ 12/2026)
+
+`api/hub/_data.ts` có 3 bảng **trường → cổng**: `HUB_KEY_GATES` (data.json), `MKT_KEY_GATES` (data_mkt.json), `FILE_GATES`
+(daily / product / capacity / reservation / budget_q4). Trường người gọi không có cổng cần nó bị thay bằng **rỗng cùng kiểu**
+(`[]` / `{}` / `null`) — không lộ số, khung chung không vỡ. Owner nhận đủ.
+
+- **Khung chung** (`any` — ai vào được gói đều nhận): `meta, qa, stores, core7, days, coverage, filter_level` — danh mục cửa hàng,
+  danh sách tháng, số ngày, kết quả QA. Không có số doanh thu.
+- `store_month` (doanh thu cửa hàng × tháng): M0, M1, M3, M5, M6, M7, M9, R1. `target`: M0, M1, M7, M9, R1 (các màn dùng tổng
+  doanh thu của thanh lọc). Người chỉ có M8 nhận `store_month` rỗng → thanh lọc vẫn chạy, không có số doanh thu.
+- Khối I: `daily` M1 · M3 · R1 · `product` M2 · `capacity` M3 · `identify` M0 · M6 · R1 · `cogs_*` M2 · `bom_stat` M2 · R1 · `product_stat` R1.
+- Khối II: Ads (`ads_month` M4 · M5 · M10; `gads*`, `ads_brand` M5; `gads_month` M4; `budget` M4 · M5 · R1; `budget_q4` M4 · M5) ·
+  `social` M6 · `nature*`, `promo_month` M7 (+ `nature` R1) · `partner*` M9 (+ `partner_meta/partners/partner_fact` M7) ·
+  `crm_*`, `member_month`, `voucher_month/stat`, `oa_*` M8 · `booking*` M10 · `reservation` M11 · `voucher_join`, `gads_stat` R1.
+- `campaign.json` cả file: M7.
+- **Chỉ Owner:** trường không màn nào đọc hoặc chỉ D1 / D2 đọc (`recon`, `daypart`, `channel`, `staff`, `system`, `ads_campaign`…).
+  Vì vậy **D1 / D2 từ 12/2026 chỉ Owner mở được.**
+- Bảng được rà từ code các màn ngày 11/12/2026. **Thêm trường mới vào data.json / data_mkt.json thì PHẢI khai cổng ở đây** —
+  chưa khai thì chỉ Owner nhận, người xem thấy khung đó trống.
 
 Thêm trường Marketing mới vào `data.json` thì phải thêm tên vào `PRIVATE_HUB_KEYS`.
 Thêm file JSON Marketing mới thì thêm vào `PRIVATE_DATA_FILES` và trả qua `_data.ts`.
@@ -92,9 +112,8 @@ Thêm file JSON mới cho Khối I thì cũng vậy, trả trong phần `biz`.
 
 ## 5. Giới hạn đã biết
 
-- **Số liệu chặn theo gói, không theo từng cổng.** Người chỉ có M8 vẫn nhận cả gói `core` (gồm số M4, M5, M9…); người chỉ có cổng
-  Khối II vẫn nhận gói `biz` (số Khối I). Menu, link và API live thì chặn đúng cổng — người rành DevTools mới đọc được phần thừa.
-  Muốn chặt tới từng cổng phải tách `data_mkt.json` theo cổng ở `_data.ts`.
+- Số chặn theo **trường**, không theo từng dòng: người có M9 nhận cả bảng `store_month` (mọi cửa hàng), vì thanh lọc cần.
+- Bảng trường → cổng phải giữ khớp code (§2.1): màn mới đọc thêm trường mà quên khai thì người xem thấy khung đó trống.
 
 - Người đã được cấp quyền vẫn có thể chụp màn hình hoặc copy số. Phân quyền chỉ chặn người **không** có quyền.
 - Code giao diện của Khối II (nhãn, chữ cố định) vẫn nằm trong bundle; **số liệu** thì không.

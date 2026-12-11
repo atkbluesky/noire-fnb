@@ -80,13 +80,12 @@ export const MKT_GATES = HUB_GATE_GROUPS.filter(g => g.id !== 'I').flatMap(g => 
 const SUB_GATE: Record<string, string> = { m62: 'm6', m71: 'm7', m72: 'm7', m81: 'm8', m101: 'm11' };
 
 /**
- * Màn → cổng quyết định quyền xem. `null` = màn không cần cổng (login). `'mkt'` = D1 / D2 (ẩn khỏi
- * menu) — cần ít nhất 1 cổng Khối II / III như trước. `'owner'` = A1.
+ * Màn → cổng quyết định quyền xem. `null` = màn không cần cổng (login). `'owner'` = A1 và D1 / D2
+ * (ẩn khỏi menu, đọc số của mọi khối — từ khi cắt số theo cổng chỉ Owner nhận đủ, xem api/hub/_data.ts).
  */
 export function viewGate(view: string): string | null {
   if (view === 'login') return null;
-  if (view === 'a1') return 'owner';
-  if (view === 'd1' || view === 'd2') return 'mkt';
+  if (view === 'a1' || view === 'd1' || view === 'd2') return 'owner';
   if (SUB_GATE[view]) return SUB_GATE[view];
   return HUB_GATES.includes(view) ? view : 'm0';
 }
