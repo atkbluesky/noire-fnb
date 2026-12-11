@@ -11,8 +11,11 @@
 | Email được cấp quyền `mkt` | ✅ | ✅ | ❌ |
 | Owner (`HUB_OWNER_EMAILS`) | ✅ | ✅ | ✅ |
 
-**Từ 12/2026 Khối I cũng khoá.** Khách chưa đăng nhập mở Hub (bất kỳ địa chỉ nào, `…/`, `…/#m0`, `…/#login`…) chỉ thấy
-**form đăng nhập email** — không menu, không số, không nhắc tới màn nào (`App.tsx` · `HubGate`). Đăng nhập xong về `#m0`.
+**Từ 12/2026 Khối I cũng khoá.** Khách chưa đăng nhập mở Hub chỉ thấy **khung Hub** (`src/components/layout/GuestShell.tsx`,
+gọi từ `App.tsx` · `HubGate`): logo, menu Khối I (M0–M3, có ổ khoá), vùng nội dung báo "Đăng nhập để xem số liệu" — **không có số nào**,
+không nhắc tới Khối II / III. Nút đăng nhập nằm ở **góc dưới sidebar** (cùng chỗ hiện email + đăng xuất khi đã đăng nhập);
+bấm nút đó, bấm một mục menu, hoặc mở link `…/#login` thì form email hiện ở vùng nội dung. Đăng nhập xong về `#m0`.
+`GuestShell` không đọc `HUB_DATA` / `MKT_DATA` và không cần `FilterProvider`.
 
 Quyền hiện có **1 mức**: `mkt` = Khối II + III. Khối I chỉ cần đăng nhập (mọi tài khoản). Cột `hub_user.modules` (mảng) để dành cho việc chia theo cổng sau này.
 
@@ -44,7 +47,7 @@ Thêm file JSON Marketing mới thì thêm vào `PRIVATE_DATA_FILES` và trả q
 Thêm file JSON mới cho Khối I thì cũng vậy, trả trong phần `biz`.
 
 **Chạy local:** muốn xem số trên localhost phải cấu hình đăng nhập (`DATABASE_URL`, `HUB_OWNER_EMAILS`,
-`HUB_OWNER_PASSWORD_HASH` trong `.env.local`, mục 3). Thiếu thì localhost chỉ dừng ở form đăng nhập.
+`HUB_OWNER_PASSWORD_HASH` trong `.env.local`, mục 3). Thiếu thì localhost chỉ dừng ở khung Hub chưa đăng nhập.
 
 ## 3. Đăng nhập và mật khẩu
 
